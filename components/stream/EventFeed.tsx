@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
+import { useMotionLoaded } from "@/components/motion/MotionFeatures";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { SessionEvent } from "@/lib/session/store";
 
@@ -39,6 +40,7 @@ const HIGHLIGHT = { duration: 1, ease: "easeOut" } as const;
  */
 export function EventFeed({ events, total }: EventFeedProps) {
   const reduced = useReducedMotion();
+  const loaded = useMotionLoaded();
   // Row keys of the first render: those rows are already there, they don't slide in
   const [initialKeys] = useState(() => new Set(events.map((_, i) => total - i)));
 
@@ -54,19 +56,19 @@ export function EventFeed({ events, total }: EventFeedProps) {
           const key = total - i;
           const enters = !reduced && !initialKeys.has(key);
           return (
-            <motion.li
+            <m.li
               key={key}
               layout={reduced ? false : "position"}
-              initial={enters ? { opacity: 0, y: -8 } : false}
+              initial={enters && loaded ? { opacity: 0, y: -8 } : false}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...ENTER, layout: SHIFT }}
               className="relative isolate flex min-h-14 items-center gap-6 border-t border-line max-sm:flex-wrap max-sm:content-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3"
             >
               {enters && (
-                <motion.span
+                <m.span
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 -z-10 bg-fg/6"
-                  initial={{ opacity: 1 }}
+                  initial={loaded ? { opacity: 1 } : false}
                   animate={{ opacity: 0 }}
                   transition={HIGHLIGHT}
                 />
@@ -76,7 +78,7 @@ export function EventFeed({ events, total }: EventFeedProps) {
                 {type}
               </span>
               <span className="min-w-0 flex-1 break-words max-sm:basis-full">{detail}</span>
-            </motion.li>
+            </m.li>
           );
         })}
       </ol>

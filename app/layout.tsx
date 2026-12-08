@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { SessionProvider } from "@/lib/session/SessionProvider";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
+import { MotionFeatures } from "@/components/motion/MotionFeatures";
 import { MotionReady } from "@/components/motion/MotionReady";
 import { MOTION_READY_SCRIPT } from "@/lib/motion/ready";
 import "./globals.css";
@@ -53,7 +54,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <MotionReady />
         <SmoothScroll />
-        <SessionProvider>{children}</SessionProvider>
+        <MotionFeatures>
+          <SessionProvider>{children}</SessionProvider>
+        </MotionFeatures>
       </body>
     </html>
   );

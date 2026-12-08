@@ -1,7 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { useMotionLoaded } from "@/components/motion/MotionFeatures";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 const ROLL = { duration: 0.15, ease: "easeOut" } as const;
@@ -30,6 +32,7 @@ interface RollingNumberProps {
 export function RollingNumber({ value, className = "" }: RollingNumberProps) {
   const reduced = useReducedMotion();
   const hydrated = useHydrated();
+  const loaded = useMotionLoaded();
 
   if (reduced) return <span className={`tabular-nums ${className}`}>{value}</span>;
 
@@ -46,16 +49,16 @@ export function RollingNumber({ value, className = "" }: RollingNumberProps) {
               {/* sizer: holds width, height and baseline */}
               <span className="invisible">{ch}</span>
               <AnimatePresence initial={hydrated}>
-                <motion.span
+                <m.span
                   key={ch}
                   className="absolute inset-0"
-                  initial={{ y: "100%" }}
+                  initial={loaded ? { y: "100%" } : false}
                   animate={{ y: 0 }}
                   exit={{ y: "-100%" }}
                   transition={ROLL}
                 >
                   {ch}
-                </motion.span>
+                </m.span>
               </AnimatePresence>
             </span>
           );

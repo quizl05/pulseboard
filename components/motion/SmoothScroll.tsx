@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import Lenis from "lenis";
+import type Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { gsap, ScrollTrigger } from "@/lib/motion/gsap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -20,17 +20,23 @@ export function SmoothScroll() {
   useEffect(() => {
     if (reduced || window.matchMedia(TOUCH_QUERY).matches) return;
 
-    const lenis = new Lenis({ autoRaf: false, anchors: false });
-    lenis.on("scroll", ScrollTrigger.update);
+    let lenis: Lenis | null = null;
+    let cancelled = false;
+    const raf = (time: number) => lenis?.raf(time * 1000); // gsap ticker time is in seconds
 
-    const raf = (time: number) => lenis.raf(time * 1000); // gsap ticker time is in seconds
-    gsap.ticker.add(raf);
-    gsap.ticker.lagSmoothing(0); // no time jumps after a long frame: Lenis and the page stay in step
+    // loaded on demand: touch devices never download it
+    import("lenis").then(({ default: LenisClass }) => {
+      if (cancelled) return;
+      lenis = new LenisClass({ autoRaf: false, anchors: false });
+      lenis.on("scroll", ScrollTrigger.update);
+      gsap.ticker.add(raf);
+      gsap.ticker.lagSmoothing(0); // no time jumps after a long frame: Lenis and the page stay in step
+    });
 
     function onClick(e: MouseEvent) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
-      if (!link) return;
+      if (!link || !lenis) return; // not loaded yet: native jump
       const hash = link.getAttribute("href") ?? "#";
       const target = hash === "#" ? 0 : document.getElementById(decodeURIComponent(hash.slice(1)));
       if (target === null) return; // unknown id: leave it to the browser
@@ -41,10 +47,11 @@ export function SmoothScroll() {
     document.addEventListener("click", onClick);
 
     return () => {
+      cancelled = true;
       document.removeEventListener("click", onClick);
       gsap.ticker.remove(raf);
       gsap.ticker.lagSmoothing(500, 33); // GSAP defaults
-      lenis.destroy();
+      lenis?.destroy();
     };
   }, [reduced]);
 

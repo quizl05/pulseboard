@@ -8,7 +8,7 @@ Pulseboard — концепт-лендинг SaaS-аналитики (портф
 Полный план и motion spec: `PLAN.md`.
 
 ## Стек
-Next.js (App Router) · TypeScript · Tailwind · Chart.js (react-chartjs-2) · GSAP + ScrollTrigger · Motion · Lenis
+Next.js (App Router) · TypeScript · Tailwind · GSAP + ScrollTrigger · Motion · Lenis
 
 ## Команды
 - `npm run dev` — запуск
@@ -27,6 +27,8 @@ app/
   twitter-image.tsx — реэкспорт opengraph-image
   icon.svg          — фавикон: лаймовый пульс на чёрном квадрате
   apple-icon.tsx    — тот же рисунок, PNG 180×180
+components/motion/MotionFeatures.tsx — LazyMotion (strict) + useMotionLoaded()
+lib/motion/features.ts — domMax отдельным chunk
 assets/fonts/       — TTF для ImageResponse (Space Grotesk 500, JetBrains Mono 400; Google Fonts, OFL)
 .env.example        — NEXT_PUBLIC_SITE_URL (исключён из правила .env* в .gitignore)
 components/
@@ -122,8 +124,9 @@ lib/
 
 ## Статус
 <!-- Текущий этап из PLAN.md + что сделано последним -->
-- Текущий этап: 4.2 (этапы 0–3 и 4.1 готовы)
-- Последнее изменение: 4.1. SEO-метаданные, OG/Twitter-картинка, фавиконы. `build` и `lint` чистые, все метаданные-роуты статические; Playwright на прод-сборке: /opengraph-image, /icon.svg, /apple-icon просмотрены, теги в <head> и lang="en" проверены. `npm run shots` не перезапускался.
+- Текущий этап: 4.3 (этапы 0–3, 4.1, 4.2 готовы)
+- Последнее изменение: 4.2, производительность. Lighthouse на прод-сборке, медиана 3 прогонов: мобильный 93 → 98, LCP 762 → 754 мс, TBT 253 → 151 мс; десктоп 100 → 100, LCP 694 → 205 мс; CLS 0; LCP-элемент теперь h1. Начальный JS −30 КБ gzip. `build` и `lint` чистые. `npm run shots` не перезапускался.
+- Ранее (4.1): SEO-метаданные, OG/Twitter-картинка, фавиконы. `build` и `lint` чистые, все метаданные-роуты статические; Playwright на прод-сборке: /opengraph-image, /icon.svg, /apple-icon просмотрены, теги в <head> и lang="en" проверены. `npm run shots` не перезапускался.
 - Ранее (3.3b): A6, A7, A10 и чернильный слой оверлея над карточкой отчёта. `build` и `lint` чистые; Playwright на прод-сборке: воронка на середине scrub и обратно, отчёт на середине печати, оверлей над отчётом, PNG после клика на 6% печати полный и с актуальными данными, reduced motion без анимаций, ошибок в консоли нет (prod и dev). `npm run shots` не перезапускался.
 - Ранее (3.3a): A5 (RollingNumber в панели сессии), A8 (вспышка алерта и crossfade заголовка только на реальном armed → triggered), A9 (лента: въезд, layout-сдвиг, подсветка). `build` и `lint` чистые; Playwright на прод-сборке: кадр панели посреди прокрутки цифр (ширина dd не меняется), кадр алерта через 200 мс после старта вспышки (слой 0,49, рамка 0,88), кадр ленты через 60 мс после события; нет вспышки при загрузке и sample → live, нет въезда строк при sample → live; с reduced motion — ни прокрутки цифр, ни вспышки, ни въезда; ошибок и предупреждений в консоли нет (prod и dev). `npm run shots` не перезапускался.
 - Ранее (3.2): A3 (интро hero: шапка, печать h1, каретка, оси), переход sample → live (кроссфейд 400 мс), A4 (перекрестие), A11 (калибровка секций + метки Y). `build` и `lint` чистые; Playwright на прод-сборке: 3 кадра hero через 300 мс (0 / 8 / 16 символов), кадр середины калибровки funnel, без сдвига h1, без JS и с reduced motion всё видно сразу (0 скрытых [data-reveal], инлайн-стилей GSAP нет), перезагрузка внизу страницы — ничего не остаётся скрытым, на тач-устройстве нет перекрестия; ошибок и предупреждений в консоли нет (prod и dev). `npm run shots` не перезапускался.
@@ -219,6 +222,12 @@ lib/
 
 - **OG-картинка**: satori не читает CSS-переменные и woff2 — цвета повторены в файле, шрифты лежат TTF в assets/fonts. Шрифты читаются на уровне модуля: внутри компонента `readFile` при Cache Components делает роут динамическим
 - apple-icon генерируется из apple-icon.tsx (статичный apple-icon.png рядом не нужен: конфликт одной конвенции)
+
+- **h1 и LCP**: буквы печати скрыты `color: transparent`, а не opacity — только так Chrome засчитывает h1 в первом кадре (opacity 0 / .001 / .01 не засчитываются)
+- **Motion ленивый**: только `m.*` из motion/react-m, не `motion.*`. Элемент, смонтированный до загрузки функций, не анимируется: давать ему `initial={false}` (useMotionLoaded), иначе остаётся скрытым. Imperative animate — из motion/mini
+- Lenis грузится динамическим import (на тач не скачивается)
+- Движение мыши и скролл не оптимизировались: 0 long tasks, скрипты 0,7 мс на кадр (3,3 при CPU ×4)
+- chart.js и react-chartjs-2 удалены: графики на своём canvas / SVG
 
 ## Известные проблемы / TODO
 - При деплое (4.4) задать NEXT_PUBLIC_SITE_URL до сборки, иначе og:image укажет на localhost

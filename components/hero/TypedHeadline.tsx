@@ -2,8 +2,8 @@ const TEXT = "Move your mouse.";
 
 /**
  * Hero h1, split into one span per character for the A3 typing intro (useHeroIntro).
- * The full text is the accessible name; the spans are aria-hidden. Characters only change opacity
- * (hidden under html.motion-ready), so nothing reflows. The caret is absolutely positioned: no width.
+ * The full text is the accessible name; the spans are aria-hidden. Characters only change color
+ * (transparent under html.motion-ready), so nothing reflows. The caret is absolutely positioned: no width.
  */
 export function TypedHeadline() {
   return (

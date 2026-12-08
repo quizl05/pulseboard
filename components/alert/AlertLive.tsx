@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion } from "motion/react";
+import * as m from "motion/react-m";
 import { useAlertFlash } from "@/hooks/useAlertFlash";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { SAMPLE_SCROLL_HIST, SAMPLE_SCROLL_PEAK } from "@/lib/session/sample";
@@ -65,7 +65,7 @@ export function AlertLive({ rule }: { rule: string }) {
         data-reveal="heading"
         className="grid max-w-[1100px] text-[clamp(40px,5.4vw,78px)] leading-[1.02] font-medium tracking-[-0.04em]"
       >
-        <motion.span
+        <m.span
           className="[grid-area:1/1]"
           aria-hidden={!triggered}
           initial={false}
@@ -73,8 +73,8 @@ export function AlertLive({ rule }: { rule: string }) {
           transition={fade}
         >
           {HEADLINE_TRIGGERED}
-        </motion.span>
-        <motion.span
+        </m.span>
+        <m.span
           className="[grid-area:1/1]"
           aria-hidden={triggered}
           initial={false}
@@ -82,7 +82,7 @@ export function AlertLive({ rule }: { rule: string }) {
           transition={fade}
         >
           {HEADLINE_ARMED}
-        </motion.span>
+        </m.span>
       </h2>
 
       <div className="flex flex-wrap items-end justify-between gap-6">

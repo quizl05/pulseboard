@@ -38,7 +38,9 @@ export function useHeroIntro(): void {
       tl.fromTo(head, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.12 }, 0);
       tl.fromTo(ticks, { opacity: 1, scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "power2.inOut" }, 0.15);
       tl.fromTo(yLabels, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.35, stagger: 0.12 }, 0.2);
-      tl.to(chars, { opacity: 1, duration: 0.01, stagger: CHAR_S, ease: "none" }, 0.35);
+      // letters are hidden by color (globals.css); each one takes the h1 color in turn
+      const ink = getComputedStyle(chars[0].parentElement!).color;
+      tl.to(chars, { color: ink, duration: 0.01, stagger: CHAR_S, ease: "none" }, 0.35);
       tl.call(() => {
         if (caretDismissed || !caret) return;
         ctx.add(() => {

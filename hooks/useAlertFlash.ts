@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import { animate, type AnimationPlaybackControls } from "motion/react";
+import { animate } from "motion/mini"; // WAAPI-only animate: opacity needs nothing more
 import { useReducedMotion } from "./useReducedMotion";
 
 /** Part of the section that must be on screen for the flash to play */
@@ -23,7 +23,7 @@ export function useAlertFlash(anchorRef: RefObject<HTMLElement | null>, flashes:
     if (!section || !wash) return;
     const frame = section.querySelectorAll<HTMLElement>(':scope > [data-reveal="rule"], :scope > [data-alert-line]');
 
-    let controls: AnimationPlaybackControls[] = [];
+    let controls: ReturnType<typeof animate>[] = [];
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;

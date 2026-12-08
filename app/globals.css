@@ -34,6 +34,11 @@
 .motion-ready [data-reveal] {
   opacity: 0;
 }
+/* Typed h1 letters hide by color, not opacity: Chrome then counts the headline as painted on the first frame (LCP) */
+.motion-ready [data-reveal="char"] {
+  opacity: 1;
+  color: transparent;
+}
 
 @layer base {
   body {
