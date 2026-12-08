@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ReportCard, type ReportData } from "@/components/report/ReportCard";
+import { useReportPrint } from "@/hooks/useReportPrint";
 import { formatTime } from "@/lib/format";
 import { SECTION_ORDER, VELOCITY_HISTORY_SIZE } from "@/lib/session/constants";
 import { SAMPLE_REPORT, SAMPLE_VELOCITY } from "@/lib/session/sample";
@@ -40,17 +42,26 @@ export function ReportLive() {
   const [status, setStatus] = useState<"idle" | "rendering" | "failed">("idle");
   const cardRef = useRef<HTMLElement>(null);
 
+  const printRef = useRef<HTMLDivElement>(null);
+  const { finish, isPrinting } = useReportPrint(printRef);
+
   useEffect(() => {
     const id = setInterval(() => {
       const s = getSnapshot();
-      if (s.isLive) setData(liveData(s));
+      if (s.isLive && !isPrinting()) setData(liveData(s));
     }, REFRESH_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [isPrinting]);
 
   async function download() {
     const card = cardRef.current;
     if (!card) return;
+    // A half-printed card must not end up in the PNG. Data was frozen while printing: refresh it too.
+    if (isPrinting()) {
+      finish();
+      const s = getSnapshot();
+      if (s.isLive) flushSync(() => setData(liveData(s)));
+    }
     setStatus("rendering");
     try {
       const { toPng } = await import("html-to-image");
@@ -73,7 +84,12 @@ export function ReportLive() {
 
   return (
     <>
-      <ReportCard ref={cardRef} data={data} />
+      {/* data-heat-surface: the heat overlay draws in ink over this area */}
+      <div ref={printRef} data-reveal="report" data-heat-surface="paper" className="relative flex w-full max-w-[840px] flex-col">
+        {/* A10 printer slit, 20px past the card on each side; only ever shown by the animation */}
+        <span aria-hidden="true" data-print-slit className="pointer-events-none absolute -inset-x-5 top-0 z-10 h-px bg-fg opacity-0" />
+        <ReportCard ref={cardRef} data={data} />
+      </div>
       <button
         type="button"
         onClick={download}

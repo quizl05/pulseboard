@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { useHeatCanvas } from "@/hooks/useHeatCanvas";
+import { useHeatReveal } from "@/hooks/useHeatReveal";
 import { useSectionBands, type SectionBand } from "@/hooks/useSectionBands";
 import { HEAT_COLS, HEAT_ROWS } from "@/lib/session/constants";
 import { SAMPLE_HEAT } from "@/lib/session/sample";
@@ -18,8 +19,9 @@ const FADE = "transition-opacity duration-300 motion-reduce:transition-none";
 export function HeatMap({ live, fallbackBands }: HeatMapProps) {
   const sampleRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
-  useHeatCanvas(sampleRef, { staticHeat: SAMPLE_HEAT });
-  useHeatCanvas(liveRef, { staticHeat: null });
+  const reveal = useHeatReveal(sampleRef); // before the canvases: their first draw is already hidden
+  useHeatCanvas(sampleRef, { staticHeat: SAMPLE_HEAT, reveal });
+  useHeatCanvas(liveRef, { staticHeat: null, reveal });
   const bands = useSectionBands(fallbackBands);
 
   return (

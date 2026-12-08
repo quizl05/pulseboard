@@ -51,6 +51,7 @@ export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElem
           aria-hidden="true"
         >
           <polyline
+            data-print-line
             points={toPolylinePoints(velocity)}
             fill="none"
             stroke="var(--color-ink)"
@@ -67,7 +68,7 @@ export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElem
             <li key={name} className="flex items-center gap-3">
               <span className="w-[120px] shrink-0">{name}</span>
               <div className="min-w-0 flex-1" aria-hidden="true">
-                <div className="h-2.5 bg-ink" style={{ width: `${(seconds / maxDwell) * 100}%` }} />
+                <div data-print-bar className="h-2.5 origin-left bg-ink" style={{ width: `${(seconds / maxDwell) * 100}%` }} />
               </div>
               <span className="w-11 shrink-0 text-right tabular-nums">{seconds} s</span>
             </li>
@@ -75,7 +76,7 @@ export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElem
         </ul>
       </div>
 
-      <div className="flex flex-col gap-2.5 border-t border-ink pt-5">
+      <div data-print-verdict className="flex flex-col gap-2.5 border-t border-ink pt-5">
         <h3 className="text-[11px] text-ink-muted">VERDICT</h3>
         <p className="font-sans text-[28px] leading-[1.2] tracking-[-0.02em]">{verdict}</p>
       </div>

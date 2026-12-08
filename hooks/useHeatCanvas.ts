@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { cssColorToRgb } from "@/lib/chart/color";
 import { drawHeat } from "@/lib/chart/heat";
+import type { HeatReveal } from "@/lib/chart/reveal";
 import { HEAT_COLS, HEAT_ROWS } from "@/lib/session/constants";
 import { getSnapshot, subscribe } from "@/lib/session/store";
 
@@ -18,6 +19,10 @@ interface HeatCanvasOptions {
    * a document-sized buffer would be huge, and solid cells lose nothing).
    */
   resolution?: "fit" | "grid";
+  /** CSS custom property with the cell color */
+  colorVar?: string;
+  /** A6: per-cell fade-in; redraws on every progress change */
+  reveal?: HeatReveal;
 }
 
 /**
@@ -27,14 +32,14 @@ interface HeatCanvasOptions {
  */
 export function useHeatCanvas(
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  { staticHeat, alpha = 1, resolution = "fit" }: HeatCanvasOptions,
+  { staticHeat, alpha = 1, resolution = "fit", colorVar = "--color-signal", reveal }: HeatCanvasOptions,
 ): void {
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
-    const rgb = cssColorToRgb(ctx, getComputedStyle(canvas).getPropertyValue("--color-signal").trim());
+    const rgb = cssColorToRgb(ctx, getComputedStyle(canvas).getPropertyValue(colorVar).trim());
     let heat = staticHeat ?? getSnapshot().heat;
     let visible = false;
     let dirty = true;
@@ -47,7 +52,7 @@ export function useHeatCanvas(
         dirty = true;
         return;
       }
-      drawHeat(ctx, heat, alpha, rgb);
+      drawHeat(ctx, heat, alpha, rgb, reveal?.alpha);
       lastDraw = performance.now();
       dirty = false;
     }
@@ -83,6 +88,12 @@ export function useHeatCanvas(
     });
     view.observe(canvas);
 
+    // reveal frames bypass the throttle
+    const unreveal = reveal?.subscribe(() => {
+      if (visible) draw();
+      else dirty = true;
+    });
+
     const unsubscribe = staticHeat
       ? () => {}
       : subscribe(() => {
@@ -94,9 +105,10 @@ export function useHeatCanvas(
 
     return () => {
       unsubscribe();
+      unreveal?.();
       resize?.disconnect();
       view.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [canvasRef, staticHeat, alpha, resolution]);
+  }, [canvasRef, staticHeat, alpha, resolution, colorVar, reveal]);
 }

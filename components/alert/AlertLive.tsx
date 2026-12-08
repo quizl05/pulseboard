@@ -1,14 +1,22 @@
 "use client";
 
+import { useRef, useState } from "react";
+import { motion } from "motion/react";
+import { useAlertFlash } from "@/hooks/useAlertFlash";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { SAMPLE_SCROLL_HIST, SAMPLE_SCROLL_PEAK } from "@/lib/session/sample";
 import { useSessionValue, type SessionState } from "@/lib/session/store";
 
 const HIST_MAX = 5000; // px/s that fills the histogram height
 const RECOLOR = "transition-colors duration-300 motion-reduce:transition-none";
+const HEADLINE_TRIGGERED = "Scroll velocity spike detected — you’re skimming.";
+const HEADLINE_ARMED = "No spike yet — you’re actually reading.";
 
 /* Selectors return primitives or stable references (module constants, store arrays replaced only on change). */
 // Before isLive: the design state (sample, triggered). Server render and hydration get the same values.
-const selectTriggered = (s: SessionState) => !s.isLive || s.alertSnapshot !== null;
+type Phase = "sample" | "armed" | "triggered";
+const selectPhase = (s: SessionState): Phase =>
+  !s.isLive ? "sample" : s.alertSnapshot !== null ? "triggered" : "armed";
 const selectPeak = (s: SessionState) => (s.isLive ? s.scrollPeak : SAMPLE_SCROLL_PEAK);
 const selectHistory = (s: SessionState) =>
   s.isLive ? (s.alertSnapshot ?? s.scrollHistory) : SAMPLE_SCROLL_HIST;
@@ -16,15 +24,33 @@ const selectHistory = (s: SessionState) =>
 /**
  * Live content of the alert section: status, headline, peak, histogram.
  * Marks the state with data-alert on the first row; the server section restyles itself via :has().
+ * A8: a real armed → triggered transition (never sample → anything, never on load) crossfades the
+ * headline (250 ms) and flashes the section (useAlertFlash).
  */
 export function AlertLive({ rule }: { rule: string }) {
-  const triggered = useSessionValue(selectTriggered);
+  const phase = useSessionValue(selectPhase);
+  const triggered = phase !== "armed"; // the sample shows the triggered design
   const peak = useSessionValue(selectPeak);
   const history = useSessionValue(selectHistory);
+  const reduced = useReducedMotion();
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  // Count real armed → triggered transitions (previous-render state, React's documented pattern)
+  const [prevPhase, setPrevPhase] = useState(phase);
+  const [flashes, setFlashes] = useState(0);
+  if (phase !== prevPhase) {
+    setPrevPhase(phase);
+    if (prevPhase === "armed" && phase === "triggered") setFlashes((n) => n + 1);
+  }
+  useAlertFlash(rowRef, flashes);
+
+  // Both headlines stay stacked in one grid cell (constant height); only opacity changes.
+  const fade = { duration: flashes > 0 && !reduced ? 0.25 : 0 };
 
   return (
     <>
       <div
+        ref={rowRef}
         data-alert={triggered ? "triggered" : "armed"}
         data-reveal="label"
         className="flex flex-wrap justify-between gap-x-6 gap-y-2 font-mono text-xs"
@@ -35,10 +61,28 @@ export function AlertLive({ rule }: { rule: string }) {
         <span className="text-muted">RULE: {rule}</span>
       </div>
 
-      <h2 data-reveal="heading" className="max-w-[1100px] text-[clamp(40px,5.4vw,78px)] leading-[1.02] font-medium tracking-[-0.04em]">
-        {triggered
-          ? "Scroll velocity spike detected — you’re skimming."
-          : "No spike yet — you’re actually reading."}
+      <h2
+        data-reveal="heading"
+        className="grid max-w-[1100px] text-[clamp(40px,5.4vw,78px)] leading-[1.02] font-medium tracking-[-0.04em]"
+      >
+        <motion.span
+          className="[grid-area:1/1]"
+          aria-hidden={!triggered}
+          initial={false}
+          animate={{ opacity: triggered ? 1 : 0 }}
+          transition={fade}
+        >
+          {HEADLINE_TRIGGERED}
+        </motion.span>
+        <motion.span
+          className="[grid-area:1/1]"
+          aria-hidden={triggered}
+          initial={false}
+          animate={{ opacity: triggered ? 0 : 1 }}
+          transition={fade}
+        >
+          {HEADLINE_ARMED}
+        </motion.span>
       </h2>
 
       <div className="flex flex-wrap items-end justify-between gap-6">

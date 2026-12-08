@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { SessionEvent } from "@/lib/session/store";
 
 /** Seconds → "mm:ss.s" */
@@ -20,7 +25,23 @@ const TYPE_COLOR: Partial<Record<SessionEvent["type"], string>> = {
   alert: "text-alert",
 };
 
+const ENTER = { duration: 0.25, ease: "easeOut" } as const;
+const SHIFT = { duration: 0.25, ease: "easeOut" } as const;
+const HIGHLIGHT = { duration: 1, ease: "easeOut" } as const;
+
+/**
+ * Event table, newest on top.
+ * A9: a row that arrives after the first render slides in from above (y −8 → 0, fade, 250 ms) with an
+ * fg/6% wash that fades over 1 s; the rows below move down smoothly (layout="position", transform only).
+ * Rows pushed past the visible count unmount at once (no exit animation).
+ * Rows present on the first render never animate: remount the feed (key) to switch sample → live silently.
+ * Reduced motion: no entrance, no shift, no wash.
+ */
 export function EventFeed({ events, total }: EventFeedProps) {
+  const reduced = useReducedMotion();
+  // Row keys of the first render: those rows are already there, they don't slide in
+  const [initialKeys] = useState(() => new Set(events.map((_, i) => total - i)));
+
   return (
     <div className="min-w-0 flex-[999_1_520px] border-b border-line font-mono text-sm">
       <div className="flex gap-6 pb-3 text-[11px] text-muted max-sm:hidden">
@@ -29,15 +50,35 @@ export function EventFeed({ events, total }: EventFeedProps) {
         <span>DETAIL</span>
       </div>
       <ol>
-        {events.map(({ t, type, detail }, i) => (
-          <li key={total - i} className="flex min-h-14 items-center gap-6 border-t border-line max-sm:flex-wrap max-sm:content-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3">
-            <span className="w-20 shrink-0 text-muted tabular-nums max-sm:w-auto">{formatStamp(t)}</span>
-            <span className={`w-[110px] shrink-0 max-sm:w-auto ${TYPE_COLOR[type] ?? "text-body"}`}>
-              {type}
-            </span>
-            <span className="min-w-0 flex-1 break-words max-sm:basis-full">{detail}</span>
-          </li>
-        ))}
+        {events.map(({ t, type, detail }, i) => {
+          const key = total - i;
+          const enters = !reduced && !initialKeys.has(key);
+          return (
+            <motion.li
+              key={key}
+              layout={reduced ? false : "position"}
+              initial={enters ? { opacity: 0, y: -8 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...ENTER, layout: SHIFT }}
+              className="relative isolate flex min-h-14 items-center gap-6 border-t border-line max-sm:flex-wrap max-sm:content-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3"
+            >
+              {enters && (
+                <motion.span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 -z-10 bg-fg/6"
+                  initial={{ opacity: 1 }}
+                  animate={{ opacity: 0 }}
+                  transition={HIGHLIGHT}
+                />
+              )}
+              <span className="w-20 shrink-0 text-muted tabular-nums max-sm:w-auto">{formatStamp(t)}</span>
+              <span className={`w-[110px] shrink-0 max-sm:w-auto ${TYPE_COLOR[type] ?? "text-body"}`}>
+                {type}
+              </span>
+              <span className="min-w-0 flex-1 break-words max-sm:basis-full">{detail}</span>
+            </motion.li>
+          );
+        })}
       </ol>
     </div>
   );

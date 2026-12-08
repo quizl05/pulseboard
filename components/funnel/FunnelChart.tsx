@@ -1,3 +1,8 @@
+"use client";
+
+import { useRef } from "react";
+import { useFunnelScrub } from "@/hooks/useFunnelScrub";
+
 export interface FunnelStep {
   label: string;
   pct: number;
@@ -29,9 +34,11 @@ const STYLES = {
 
 export function FunnelChart({ steps, currentIndex }: FunnelChartProps) {
   const current = steps[currentIndex];
+  const listRef = useRef<HTMLOListElement>(null);
+  useFunnelScrub(listRef, currentIndex);
 
   return (
-    <ol className="relative border-b border-line font-mono text-[13px]">
+    <ol ref={listRef} className="relative border-b border-line font-mono text-[13px]">
       {steps.map(({ label, pct }, i) => {
         const state = i < currentIndex ? "past" : i === currentIndex ? "current" : "future";
         const { text, bar } = STYLES[state];
@@ -47,11 +54,15 @@ export function FunnelChart({ steps, currentIndex }: FunnelChartProps) {
             <div className={COL_BAR}>
               <div
                 aria-hidden="true"
+                data-funnel-bar
                 className={`absolute inset-y-0 left-0 border ${RECOLOR} ${bar}`}
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <span className={`${COL_PCT} ${RECOLOR} ${text}`}>{pct}%</span>
+            <span className={`${COL_PCT} ${RECOLOR} ${text}`}>
+              <span className="sr-only">{pct}%</span>
+              <span aria-hidden="true" data-funnel-pct={pct}>{`${pct}%`}</span>
+            </span>
           </li>
         );
       })}
@@ -67,7 +78,8 @@ export function FunnelChart({ steps, currentIndex }: FunnelChartProps) {
           <span className={COL_LABEL} />
           <div className={COL_BAR}>
             <div
-              className={`absolute inset-0 transition-transform ${MOVE}`}
+              data-funnel-marker
+              className={`absolute inset-0 transition-[transform,opacity] ${MOVE}`}
               style={{ transform: `translateX(${current.pct}%)` }}
             >
               <div className="absolute -top-3.5 -bottom-3.5 left-0 w-px bg-signal" />

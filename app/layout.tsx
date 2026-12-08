@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { SessionProvider } from "@/lib/session/SessionProvider";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
@@ -20,10 +20,22 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const title = "Pulseboard — You are the data";
+const description =
+  "A concept analytics product that measures your own visit, live. Nothing leaves your browser.";
+
+// Images come from the file conventions: app/opengraph-image.tsx and app/twitter-image.tsx
 export const metadata: Metadata = {
-  title: "Pulseboard — You are the data",
-  description:
-    "A concept analytics product that measures your own visit, live. Nothing leaves your browser.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title,
+  description,
+  openGraph: { type: "website", siteName: "Pulseboard", url: "/", title, description },
+  twitter: { card: "summary_large_image", title, description },
+  robots: { index: true, follow: true },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0B0B0A",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

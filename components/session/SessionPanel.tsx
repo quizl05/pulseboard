@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RollingNumber } from "@/components/ui/RollingNumber";
 import { formatTime } from "@/lib/format";
 import { useSession } from "@/lib/session/store";
 
@@ -54,7 +55,9 @@ export function SessionPanel() {
             className="flex items-baseline justify-between px-3.5 py-2.5 max-sm:min-w-0 max-sm:flex-col max-sm:items-start max-sm:px-2"
           >
             <dt className="text-muted max-sm:text-[10px] max-sm:whitespace-nowrap">{label}</dt>
-            <dd className="text-[22px] text-signal tabular-nums max-sm:text-base">{value}</dd>
+            <dd className="text-[22px] text-signal max-sm:text-base">
+              <RollingNumber value={value} />
+            </dd>
           </div>
         ))}
       </dl>

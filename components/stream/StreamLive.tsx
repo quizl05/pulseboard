@@ -16,8 +16,12 @@ export function StreamCount() {
   return <span className="text-[72px] font-light text-signal tabular-nums">{count}</span>;
 }
 
+const selectLive = (s: SessionState) => s.isLive;
+
 export function StreamFeed() {
   const count = useSessionValue(selectCount);
   const events = useSessionValue(selectEvents);
-  return <EventFeed events={events.slice(0, VISIBLE)} total={count} />;
+  const live = useSessionValue(selectLive);
+  // key: sample → live remounts the feed, so the live rows appear without the A9 entrance
+  return <EventFeed key={live ? "live" : "sample"} events={events.slice(0, VISIBLE)} total={count} />;
 }
