@@ -41,6 +41,8 @@ export interface SessionState {
   /** "col_row" → hits, HEAT_COLS × HEAT_ROWS grid over the whole page */
   heat: Record<string, number>;
   currentSection: string | null;
+  /** Furthest section reached, index in SECTION_ORDER; -1 until one is detected */
+  maxSectionIndex: number;
   /** section → seconds */
   dwell: Record<string, number>;
   /** Last EVENTS_LIMIT events, newest first */
@@ -66,6 +68,7 @@ export function createInitialState(startedAt = 0): SessionState {
     velocityHistory: [],
     heat: {},
     currentSection: null,
+    maxSectionIndex: -1,
     dwell: {},
     events: [],
     eventCount: 0,
@@ -123,4 +126,18 @@ export function withEvent(
 
 export function useSession(): SessionState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
+
+/**
+ * Subscribe to one derived value; the component re-renders only when it changes.
+ * `select` must return a primitive (or a stable reference), not a fresh object.
+ * `serverValue`, if given, is used on the server and during hydration instead of
+ * select(initial state), e.g. to keep a static design state until the client takes over.
+ */
+export function useSessionValue<T>(select: (s: SessionState) => T, serverValue?: T): T {
+  return useSyncExternalStore(
+    subscribe,
+    () => select(getSnapshot()),
+    () => (serverValue !== undefined ? serverValue : select(getServerSnapshot())),
+  );
 }

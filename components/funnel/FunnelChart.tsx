@@ -9,15 +9,29 @@ interface FunnelChartProps {
   currentIndex: number;
 }
 
+const ROW_H = 76; // px; rows are border-box, so row i starts at i × ROW_H
+
+// Column widths shared by the rows and the marker layer, so the marker lines up with the bars.
+const COL_NUM = "w-6 shrink-0 max-sm:hidden";
+const COL_LABEL = "w-[clamp(96px,16vw,220px)] shrink-0 max-sm:w-[88px] max-sm:text-xs";
+const COL_BAR = "relative h-8 min-w-0 flex-1";
+const COL_PCT = "w-12 shrink-0 text-right tabular-nums";
+const ROW = "flex items-center gap-5";
+
+const MOVE = "duration-400 ease-out motion-reduce:transition-none";
+const RECOLOR = `transition-colors ${MOVE}`;
+
 const STYLES = {
   past: { text: "text-fg", bar: "border-fg/50 bg-fg/22" },
   current: { text: "text-signal", bar: "border-signal bg-signal" },
-  future: { text: "text-muted", bar: "border-fg/50" },
+  future: { text: "text-muted", bar: "border-fg/50 bg-transparent" },
 };
 
 export function FunnelChart({ steps, currentIndex }: FunnelChartProps) {
+  const current = steps[currentIndex];
+
   return (
-    <ol className="border-b border-line font-mono text-[13px]">
+    <ol className="relative border-b border-line font-mono text-[13px]">
       {steps.map(({ label, pct }, i) => {
         const state = i < currentIndex ? "past" : i === currentIndex ? "current" : "future";
         const { text, bar } = STYLES[state];
@@ -26,36 +40,43 @@ export function FunnelChart({ steps, currentIndex }: FunnelChartProps) {
           <li
             key={label}
             aria-current={state === "current" ? "step" : undefined}
-            className="flex h-[76px] items-center gap-5 border-t border-line"
+            className={`${ROW} h-[76px] border-t border-line`}
           >
-            <span className="w-6 shrink-0 text-muted max-sm:hidden">{String(i + 1).padStart(2, "0")}</span>
-            <span className={`w-[clamp(96px,16vw,220px)] shrink-0 max-sm:w-[88px] max-sm:text-xs ${text}`}>{label}</span>
-            <div className="relative h-8 min-w-0 flex-1">
+            <span className={`${COL_NUM} text-muted`}>{String(i + 1).padStart(2, "0")}</span>
+            <span className={`${COL_LABEL} ${RECOLOR} ${text}`}>{label}</span>
+            <div className={COL_BAR}>
               <div
                 aria-hidden="true"
-                className={`absolute inset-y-0 left-0 border ${bar}`}
+                className={`absolute inset-y-0 left-0 border ${RECOLOR} ${bar}`}
                 style={{ width: `${pct}%` }}
               />
-              {state === "current" && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="absolute -top-3.5 -bottom-3.5 w-px bg-signal"
-                    style={{ left: `${pct}%` }}
-                  />
-                  <span
-                    className="absolute top-2 ml-3 leading-4 whitespace-nowrap text-signal"
-                    style={{ left: `${pct}%` }}
-                  >
-                    ◂ YOU
-                  </span>
-                </>
-              )}
             </div>
-            <span className={`w-12 shrink-0 text-right tabular-nums ${text}`}>{pct}%</span>
+            <span className={`${COL_PCT} ${RECOLOR} ${text}`}>{pct}%</span>
           </li>
         );
       })}
+
+      {/* «◂ YOU» marker: one element that slides between rows (transform only) */}
+      {current && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-0 h-[76px] transition-transform ${MOVE} ${ROW}`}
+          style={{ transform: `translateY(${currentIndex * ROW_H}px)` }}
+        >
+          <span className={COL_NUM} />
+          <span className={COL_LABEL} />
+          <div className={COL_BAR}>
+            <div
+              className={`absolute inset-0 transition-transform ${MOVE}`}
+              style={{ transform: `translateX(${current.pct}%)` }}
+            >
+              <div className="absolute -top-3.5 -bottom-3.5 left-0 w-px bg-signal" />
+              <span className="absolute top-2 left-3 leading-4 whitespace-nowrap text-signal">◂ YOU</span>
+            </div>
+          </div>
+          <span className={COL_PCT} />
+        </div>
+      )}
     </ol>
   );
 }

@@ -1,4 +1,5 @@
 import { PricingRows } from "@/components/pricing/PricingRows";
+import { TrialNote } from "@/components/pricing/TrialNote";
 import { Section } from "@/components/ui/Section";
 
 export function Pricing() {
@@ -9,7 +10,7 @@ export function Pricing() {
           Now imagine this on your users.
         </h2>
         <div className="flex flex-col gap-3">
-          {/* data-cta: stage 2 hooks the conversion on it */}
+          {/* data-cta: the session tracker records the conversion on click */}
           <button
             type="button"
             data-cta="trial"
@@ -17,7 +18,7 @@ export function Pricing() {
           >
             Start free trial →
           </button>
-          <p className="font-mono text-xs text-muted">14 days · no card · conversion currently 0%</p>
+          <TrialNote />
         </div>
       </div>
 

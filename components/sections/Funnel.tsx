@@ -1,9 +1,9 @@
-import { FunnelChart } from "@/components/funnel/FunnelChart";
+import { FunnelLive } from "@/components/funnel/FunnelLive";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { SectionLabel } from "@/components/ui/SectionLabel";
 
-// Sample data. 62% = share of step 3 that never reached step 4: (58 − 22) / 58.
+// Sample data (other visitors); only the visitor's own step is live. 62% = share of step 3 that never reached step 4: (58 − 22) / 58.
 const STEPS = [
   { label: "Landed", pct: 100 },
   { label: "Moved pointer", pct: 81 },
@@ -11,7 +11,6 @@ const STEPS = [
   { label: "Reached pricing", pct: 22 },
   { label: "Started trial", pct: 6 },
 ];
-const CURRENT_INDEX = 2;
 
 export function Funnel() {
   return (
@@ -31,11 +30,7 @@ export function Funnel() {
         </div>
       </div>
 
-      <FunnelChart steps={STEPS} currentIndex={CURRENT_INDEX} />
-
-      <p className="font-mono text-[11px] text-muted">
-        STEP 3 OF 5 IS YOU, LIVE. OTHER VISITORS ARE SAMPLE DATA.
-      </p>
+      <FunnelLive steps={STEPS} />
     </Section>
   );
 }

@@ -1,11 +1,18 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useRef, type CSSProperties } from "react";
+import { TRACE_BLEED, usePulseTrace } from "@/hooks/usePulseTrace";
 import { toPolylinePoints, toY } from "@/lib/chart/trace";
+import { useSession } from "@/lib/session/store";
 
 const VB_W = 1000;
 const VB_H = 340;
 const MAX = 3000;
 const Y_TICKS = [3000, 2000, 1000, 0];
 const X_LABELS = ["−12 s", "−9 s", "−6 s", "−3 s", "0"];
+
+/** A2: ticks of zero velocity (100 ms each) before the "flat" hint shows */
+const FLAT_TICKS = 20;
 
 const SIGNAL_GLOW = "color-mix(in srgb, var(--color-signal) 75%, transparent)";
 
@@ -14,12 +21,22 @@ const yFor = (v: number) => toY(v, MAX, VB_H);
 const topPct = (v: number) => `${(yFor(v) / VB_H) * 100}%`;
 
 interface VelocityChartProps {
+  /** Shown until the visitor goes live (and on the server) */
   samples: number[];
 }
 
 export function VelocityChart({ samples }: VelocityChartProps) {
-  const last = samples.at(-1) ?? 0;
+  const { isLive, pointerVelocity, velocityHistory } = useSession();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fallbackRef = useRef<SVGPolylineElement>(null);
+  usePulseTrace(canvasRef, fallbackRef, samples);
+
+  const last = isLive ? pointerVelocity : (samples.at(-1) ?? 0);
   const points = toPolylinePoints(samples, MAX, VB_W, VB_H);
+  const flat =
+    isLive &&
+    velocityHistory.length >= FLAT_TICKS &&
+    velocityHistory.slice(-FLAT_TICKS).every((v) => v === 0);
 
   const ticksStyle: CSSProperties = {
     backgroundImage:
@@ -27,7 +44,7 @@ export function VelocityChart({ samples }: VelocityChartProps) {
   };
 
   return (
-    <div className="font-mono">
+    <div className="flex flex-1 flex-col font-mono">
       {/* caption */}
       <div className="mb-3 flex justify-between text-[11px] text-muted">
         <span>POINTER VELOCITY · px/s</span>
@@ -36,9 +53,10 @@ export function VelocityChart({ samples }: VelocityChartProps) {
         </span>
       </div>
 
-      <div className="flex">
+      {/* takes the free height; Y axis and plot stretch with it */}
+      <div className="flex max-h-[520px] min-h-[240px] flex-1">
         {/* Y axis */}
-        <div className="relative h-[300px] w-9 shrink-0 text-[11px] text-muted">
+        <div className="relative w-9 shrink-0 text-[11px] text-muted">
           {Y_TICKS.map((v) => (
             <span
               key={v}
@@ -51,7 +69,7 @@ export function VelocityChart({ samples }: VelocityChartProps) {
         </div>
 
         {/* plot */}
-        <div className="relative h-[300px] flex-1 border-b border-l border-fg">
+        <div className="relative flex-1 border-b border-l border-fg">
           <svg
             className="absolute inset-0 h-full w-full overflow-visible"
             viewBox={`0 0 ${VB_W} ${VB_H}`}
@@ -70,7 +88,9 @@ export function VelocityChart({ samples }: VelocityChartProps) {
                 vectorEffect="non-scaling-stroke"
               />
             ))}
+            {/* SSR / no-JS fallback; hidden once the canvas draws */}
             <polyline
+              ref={fallbackRef}
               points={points}
               fill="none"
               stroke="var(--color-signal)"
@@ -82,10 +102,16 @@ export function VelocityChart({ samples }: VelocityChartProps) {
             />
           </svg>
 
-          {/* head marker */}
-          <span
-            className="absolute right-0 size-2 translate-x-1/2 -translate-y-1/2 bg-signal"
-            style={{ top: topPct(last), boxShadow: `0 0 6px ${SIGNAL_GLOW}` }}
+          {/* live trace + head marker; bleeds past the plot so the glow isn't clipped */}
+          <canvas
+            ref={canvasRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute"
+            style={{
+              inset: -TRACE_BLEED,
+              width: `calc(100% + ${2 * TRACE_BLEED}px)`,
+              height: `calc(100% + ${2 * TRACE_BLEED}px)`,
+            }}
           />
         </div>
       </div>
@@ -97,6 +123,16 @@ export function VelocityChart({ samples }: VelocityChartProps) {
           <span key={l}>{l}</span>
         ))}
       </div>
+
+      {/* A2: hint when the signal goes flat */}
+      <p
+        aria-hidden={!flat}
+        className={`mt-3 pl-12 text-[11px] text-muted transition-opacity duration-500 motion-reduce:transition-none ${
+          flat ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        Signal flat. Move your mouse.
+      </p>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   type SessionEventType,
   type SessionState,
 } from "./store";
+import { SECTION_ORDER } from "./constants";
 
 const IDLE_PAUSE_MS = 3000;
 const SCROLL_ALERT_PX_S = 2500;
@@ -77,6 +78,9 @@ function queueEvent(type: SessionEventType, detail: string, at = performance.now
   pendingEvents.push({ type, detail, at });
 }
 
+const sectionIndex = (id: string | null) =>
+  id ? (SECTION_ORDER as readonly string[]).indexOf(id) : -1;
+
 /** Section whose box contains the vertical middle of the viewport. */
 function detectSection(): string | null {
   const mid = window.innerHeight / 2;
@@ -118,6 +122,9 @@ function onPointerDown(e: PointerEvent) {
 function onClick(e: MouseEvent) {
   pendingClicks += 1;
   queueEvent("click", clickLabel(e.target));
+  if (e.target instanceof Element && e.target.closest('[data-cta="trial"]')) {
+    markConverted("trial started");
+  }
 }
 
 function onScroll() {
@@ -162,6 +169,7 @@ function tick() {
       velocityHistory: [...prev.velocityHistory, pointerVelocity].slice(-VELOCITY_HISTORY_SIZE),
       isLive: prev.isLive || lastMoveAt !== 0 || didScroll,
       currentSection: section,
+      maxSectionIndex: Math.max(prev.maxSectionIndex, sectionIndex(section)),
     };
 
     if (heatKey) {
@@ -237,5 +245,12 @@ export function stopTracking(): void {
 export function markConverted(detail = "converted"): void {
   if (getSnapshot().converted) return;
   const at = running ? elapsed() : 0;
-  setState((prev) => withEvent({ ...prev, converted: true }, "convert", detail, at));
+  // Flush queued events first, so the click that converted is logged before the conversion.
+  const queued = pendingEvents;
+  pendingEvents = [];
+  setState((prev) => {
+    let s: SessionState = { ...prev, converted: true };
+    for (const ev of queued) s = withEvent(s, ev.type, ev.detail, elapsed(ev.at));
+    return withEvent(s, "convert", detail, at);
+  });
 }
