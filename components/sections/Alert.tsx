@@ -44,7 +44,7 @@ export function Alert({ triggered, peak, history }: AlertProps) {
           <span className="text-sm text-muted">px/s peak</span>
         </p>
 
-        <div aria-hidden="true" className="flex h-20 w-[420px] max-w-full items-end gap-[3px] border-b border-fg">
+        <div aria-hidden="true" className="flex h-20 flex-[1_1_320px] items-end gap-[3px] border-b border-fg max-lg:basis-full lg:max-w-[420px]">
           {history.map((v, i) => (
             <div
               key={i}

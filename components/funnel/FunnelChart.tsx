@@ -28,8 +28,8 @@ export function FunnelChart({ steps, currentIndex }: FunnelChartProps) {
             aria-current={state === "current" ? "step" : undefined}
             className="flex h-[76px] items-center gap-5 border-t border-line"
           >
-            <span className="w-6 shrink-0 text-muted">{String(i + 1).padStart(2, "0")}</span>
-            <span className={`w-[clamp(96px,16vw,220px)] shrink-0 ${text}`}>{label}</span>
+            <span className="w-6 shrink-0 text-muted max-sm:hidden">{String(i + 1).padStart(2, "0")}</span>
+            <span className={`w-[clamp(96px,16vw,220px)] shrink-0 max-sm:w-[88px] max-sm:text-xs ${text}`}>{label}</span>
             <div className="relative h-8 min-w-0 flex-1">
               <div
                 aria-hidden="true"

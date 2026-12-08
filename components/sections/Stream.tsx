@@ -8,7 +8,7 @@ export function Stream() {
   return (
     // noBorder: Alert above already draws the dividing line
     <Section id="stream" noBorder className="flex min-h-[880px] flex-wrap items-start gap-16 py-[120px]">
-      <div className="flex max-w-[440px] flex-[1_1_320px] flex-col gap-8">
+      <div className="flex max-w-[520px] flex-[1_1_320px] flex-col gap-8">
         <SectionLabel index="04" name="Stream" />
         <SectionHeading>Every move is an event.</SectionHeading>
         <p className="text-lg leading-[1.55] text-body">

@@ -11,24 +11,27 @@ function formatTime(seconds: number): string {
   return `${mm}:${ss}`;
 }
 
-/** true once the hero (data-section="signal") has completely left the viewport */
-function useHeroGone(): boolean {
-  const [gone, setGone] = useState(false);
+/** Whether any part of the first element matching `selector` is in the viewport */
+function useInView(selector: string, initial: boolean): boolean {
+  const [inView, setInView] = useState(initial);
 
   useEffect(() => {
-    const hero = document.querySelector('[data-section="signal"]');
-    if (!hero) return;
-    const observer = new IntersectionObserver(([entry]) => setGone(!entry.isIntersecting));
-    observer.observe(hero);
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [selector]);
 
-  return gone;
+  return inView;
 }
 
 export function SessionPanel() {
   const { timeOnPage, scrolledPx, clicks, converted } = useSession();
-  const visible = useHeroGone();
+  // shown between the hero and the footer
+  const heroInView = useInView('[data-section="signal"]', true);
+  const footerInView = useInView("footer", false);
+  const visible = !heroInView && !footerInView;
 
   const rows = [
     { label: "time on page", value: formatTime(timeOnPage) },

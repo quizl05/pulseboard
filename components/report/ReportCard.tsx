@@ -19,11 +19,11 @@ export function ReportCard() {
         <span>NO. 000001 · SAMPLE</span>
       </header>
 
-      <dl className="flex flex-wrap justify-between gap-6">
+      <dl className="flex flex-wrap justify-between gap-6 max-sm:grid max-sm:grid-cols-2">
         {stats.map(({ label, value }) => (
           <div key={label}>
             <dt className="text-[11px] text-ink-muted">{label}</dt>
-            <dd className="text-[44px] font-light tabular-nums">{value}</dd>
+            <dd className="text-[44px] font-light tabular-nums max-sm:text-[32px]">{value}</dd>
           </div>
         ))}
       </dl>

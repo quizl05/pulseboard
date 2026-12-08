@@ -18,7 +18,7 @@ export function HeatMap({ heat, sections }: HeatMapProps) {
   const max = Math.max(1, ...cells.map(([, v]) => v));
 
   return (
-    <figure className="min-w-0 flex-[0_1_560px]">
+    <figure className="min-w-0 flex-[0_1_560px] max-lg:basis-full">
       <div
         role="img"
         aria-label="Heat map of cursor attention across this page, top to bottom"
@@ -50,7 +50,7 @@ export function HeatMap({ heat, sections }: HeatMapProps) {
               className="min-h-0 basis-0 border-t border-line px-2 pt-1 font-mono text-[11px] text-muted"
               style={{ flexGrow: weight }}
             >
-              {label}
+              <span className="bg-bg/85 px-1.5 py-0.5">{label}</span>
             </div>
           ))}
         </div>

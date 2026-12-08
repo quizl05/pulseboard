@@ -14,6 +14,7 @@ Next.js (App Router) · TypeScript · Tailwind · Chart.js (react-chartjs-2) · 
 - `npm run dev` — запуск
 - `npm run build` — сборка
 - `npm run lint` — линт
+- `npm run shots` — полностраничные скриншоты 375 / 768 / 1440 в `screenshots/` (нужен запущенный `npm run dev`; на новой машине сначала `npx playwright install chromium`)
 
 ## Структура
 <!-- Обновлять при создании / удалении файлов. Одна строка на файл: путь — что делает -->
@@ -30,12 +31,12 @@ components/
     Funnel.tsx      — секция funnel (статичная): заголовок, «62%», FunnelChart, подпись про sample data
     Alert.tsx       — секция alert (пропсы triggered, peak, history), без номера: правило, заголовок, пик, гистограмма
     Stream.tsx      — секция stream (статичная): текст, счётчик событий, EventFeed
+    Report.tsx      — секция report (статичная): заголовок, ReportCard, кнопка Download (без действия)
+    Pricing.tsx     — секция pricing, без номера: h2, CTA (data-cta="trial", без действия), PricingRows
   stream/
     EventFeed.tsx   — таблица событий T+ / EVENT / DETAIL (проп events, новые сверху)
-    Report.tsx      — секция report (статичная): заголовок, ReportCard, кнопка Download (без действия)
   report/
     ReportCard.tsx  — «бумажная» карточка-отчёт на SAMPLE_REPORT + SAMPLE_VELOCITY
-    Pricing.tsx     — секция pricing, без номера: h2, CTA (data-cta="trial", без действия), PricingRows
   pricing/
     PricingRows.tsx — 3 тарифа строками (data-tier: bench, lab, observatory)
   funnel/
@@ -53,6 +54,8 @@ components/
     Section.tsx     — <section id data-section>, px clamp(20px,5.5vw,80px), border-top line (noBorder для первой)
     SectionHeading.tsx — общий h2 секций
     SectionLabel.tsx — моно-подпись 12px muted «02 / ATTENTION»
+scripts/
+  screenshot.mjs    — Playwright-скриншоты для `npm run shots`
 hooks/              — анимационные и утилитарные хуки
 lib/
   chart/
@@ -78,8 +81,9 @@ lib/
 
 ## Статус
 <!-- Текущий этап из PLAN.md + что сделано последним -->
-- Текущий этап: 1.10 (0.1–0.3, 1.1–1.9 готовы)
-- Последнее изменение: 1.9. Статичная секция pricing, все секции свёрстаны. `npm run build` и `npm run lint` чистые. В браузере не проверялось.
+- Текущий этап: 2.1 (этапы 0 и 1 готовы)
+- Последнее изменение: 1.10. Адаптив по скриншотам; SessionPanel прячется у футера. `build`, `lint`, `shots` проверены на 375 / 768 / 1440.
+- Ранее (1.9): Статичная секция pricing, все секции свёрстаны. `npm run build` и `npm run lint` чистые. В браузере не проверялось.
 - Ранее (1.8): Статичная секция report, геометрия линии вынесена в lib/chart/trace.ts (разметка VelocityChart не изменилась). `npm run build` и `npm run lint` чистые. В браузере не проверялось.
 - Ранее (1.7): Статичная секция stream, тип события `hover`; на тепловой карте подписи без номеров. `npm run build` и `npm run lint` чистые. В браузере не проверялось.
 - Ранее (1.6): Статичная секция alert; номера секций по макету. `npm run build` и `npm run lint` чистые. В браузере не проверялось.
@@ -112,8 +116,10 @@ lib/
 - Сэмплы округляются до целых: Math.exp/sin могут отличаться в последних битах между сервером и браузером → hydration mismatch
 - VelocityChart: шкала 0–3000, в viewBox 1000×340 значение 3000 стоит на y=20 (запас сверху под свечение). Подписи оси Y и маркер — HTML поверх SVG, позиция в % от той же функции `toY` (lib/chart/trace.ts), поэтому совпадают при любом растяжении (preserveAspectRatio none)
 - Hero и VelocityChart — серверные компоненты; живые данные в этапе 2 подключать через клиентскую обёртку, передающую `samples`
+- Мобильный брейкпоинт везде `max-sm` (< 640px); карта в Attention и гистограмма в Alert занимают всю ширину до 1024px (`max-lg`)
+- Hero: `min-h-svh`, показания прижаты к низу (`mt-auto`)
 - Шапка Hero: `min-height` 72px вместо `height`, чтобы при переносе (flex-wrap) на мобильном текст не вылезал
-- SessionPanel скрыта, пока `[data-section="signal"]` хоть частично видна (IntersectionObserver); брейкпоинт мобильной раскладки — `max-sm` (< 640px)
+- SessionPanel скрыта, пока `[data-section="signal"]` хоть частично видна (IntersectionObserver) и пока виден футер (второй observer); брейкпоинт мобильной раскладки — `max-sm` (< 640px)
 - Заголовки секций — через `SectionHeading`
 - Веса полос в HeatMap заданы вручную в `Attention.tsx` (примерные высоты секций); при подключении живого heat сверить с реальными
 - Воронка: «62%» = доля дошедших до шага 3, не дошедших до шага 4 ((58−22)/58); при смене чисел пересчитать
@@ -121,7 +127,7 @@ lib/
 - Тач: `pointerdown` с pointerType ≠ mouse засчитывается как движение курсора
 
 ## Известные проблемы / TODO
+- Stream на 1440: левая колонка остаётся 320px (у EventFeed flex-grow 999), поэтому `max-w` 520 не действует и заголовок в 3 строки. Лечится увеличением flex-basis колонки
 - Этап 2: клик по `[data-cta="trial"]` → `markConverted()`; текст «conversion currently 0%» под кнопкой сделать живым
 - Трекер не пишет события `hover` (тип есть, есть только в SAMPLE_EVENTS): добавить при подключении живых данных
 - Тексты деталей в SAMPLE_EVENTS («reached section · x», «first movement recorded») отличаются от tracker.ts («entered section x», «first movement»): согласовать там же
-- Воронка на ~375px: «◂ YOU» может наезжать на колонку процентов — проверить на 1.10

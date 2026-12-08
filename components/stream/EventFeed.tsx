@@ -16,19 +16,19 @@ interface EventFeedProps {
 export function EventFeed({ events }: EventFeedProps) {
   return (
     <div className="min-w-0 flex-[999_1_520px] border-b border-line font-mono text-sm">
-      <div className="flex gap-6 pb-3 text-[11px] text-muted">
+      <div className="flex gap-6 pb-3 text-[11px] text-muted max-sm:hidden">
         <span className="w-20 shrink-0">T+</span>
         <span className="w-[110px] shrink-0">EVENT</span>
         <span>DETAIL</span>
       </div>
       <ol>
         {events.map(({ t, type, detail }) => (
-          <li key={`${t}-${type}-${detail}`} className="flex min-h-14 items-center gap-6 border-t border-line">
-            <span className="w-20 shrink-0 text-muted tabular-nums">{formatStamp(t)}</span>
-            <span className={`w-[110px] shrink-0 ${type === "alert" ? "text-alert" : "text-signal"}`}>
+          <li key={`${t}-${type}-${detail}`} className="flex min-h-14 items-center gap-6 border-t border-line max-sm:flex-wrap max-sm:content-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:py-3">
+            <span className="w-20 shrink-0 text-muted tabular-nums max-sm:w-auto">{formatStamp(t)}</span>
+            <span className={`w-[110px] shrink-0 max-sm:w-auto ${type === "alert" ? "text-alert" : "text-signal"}`}>
               {type}
             </span>
-            <span className="min-w-0 flex-1 break-words">{detail}</span>
+            <span className="min-w-0 flex-1 break-words max-sm:basis-full">{detail}</span>
           </li>
         ))}
       </ol>

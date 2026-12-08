@@ -11,11 +11,11 @@ const READINGS = [
 
 export function Hero() {
   return (
-    <Section id="signal" noBorder className="min-h-[900px]">
+    <Section id="signal" noBorder className="flex min-h-svh flex-col">
       {/* top bar */}
       <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-x-6 border-b border-line font-mono text-xs tracking-[0.08em]">
         <span className="font-medium">PULSEBOARD</span>
-        <span className="text-muted">CH.01 · POINTER · 12 S WINDOW</span>
+        <span className="text-muted max-sm:hidden">CH.01 · POINTER · 12 S WINDOW</span>
         <span className="text-signal">● SAMPLE · MOVE TO GO LIVE</span>
       </header>
 
@@ -34,11 +34,11 @@ export function Hero() {
       <VelocityChart samples={SAMPLE_VELOCITY} />
 
       {/* readings */}
-      <dl className="flex flex-wrap gap-12 py-12">
+      <dl className="mt-auto flex flex-wrap gap-12 py-12 max-sm:grid max-sm:grid-cols-3 max-sm:gap-3">
         {READINGS.map(({ label, value }) => (
           <div key={label}>
             <dt className="font-mono text-[11px] text-muted">{label}</dt>
-            <dd className="font-mono text-[40px] font-light text-signal tabular-nums">{value}</dd>
+            <dd className="font-mono text-[40px] font-light text-signal tabular-nums max-sm:text-[28px]">{value}</dd>
           </div>
         ))}
       </dl>
