@@ -1,0 +1,8 @@
+/** Plain constants, safe to import from Server and Client Components. */
+
+/** Length of velocityHistory: 120 × 100 ms = 12 s */
+export const VELOCITY_HISTORY_SIZE = 120;
+
+/** Attention heat grid over the whole page */
+export const HEAT_COLS = 24;
+export const HEAT_ROWS = 80;

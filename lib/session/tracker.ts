@@ -1,0 +1,241 @@
+import {
+  HEAT_COLS,
+  HEAT_ROWS,
+  TICK_MS,
+  VELOCITY_HISTORY_SIZE,
+  createInitialState,
+  getSnapshot,
+  setState,
+  withEvent,
+  type SessionEventType,
+  type SessionState,
+} from "./store";
+
+const IDLE_PAUSE_MS = 3000;
+const SCROLL_ALERT_PX_S = 2500;
+const HEAT_IDLE_MS = 5000; // pointer idle longer than this stops adding heat
+
+/* ---------- mutable tracker state (never rendered directly) ---------- */
+
+let running = false;
+let intervalId: ReturnType<typeof setInterval> | null = null;
+
+let t0 = 0; // performance.now() at start
+let lastTick = 0;
+
+// pointer
+let px = 0;
+let py = 0;
+let hasPointer = false;
+let lastTickPx = 0;
+let lastTickPy = 0;
+let lastMoveAt = 0; // performance.now() of last move, 0 = never
+
+// scroll
+let lastScrollY = 0;
+let scrollAccum = 0; // px scrolled since last tick (abs)
+let lastTickScrollY = 0;
+let didScroll = false;
+let alertFired = false;
+
+// events raised between ticks
+let pendingEvents: { type: SessionEventType; detail: string; at: number }[] = [];
+let pendingClicks = 0;
+
+const elapsed = (at = performance.now()) => (at - t0) / 1000;
+
+/* ---------- helpers ---------- */
+
+/** Heat cell "col_row" for a viewport point, relative to the whole document (pageX / scrollWidth, pageY / scrollHeight). */
+function heatCell(clientX: number, clientY: number): string {
+  const doc = document.documentElement;
+  const w = Math.max(doc.scrollWidth, 1);
+  const h = Math.max(doc.scrollHeight, 1);
+  const col = Math.min(HEAT_COLS - 1, Math.max(0, Math.floor(((clientX + window.scrollX) / w) * HEAT_COLS)));
+  const row = Math.min(HEAT_ROWS - 1, Math.max(0, Math.floor(((clientY + window.scrollY) / h) * HEAT_ROWS)));
+  return `${col}_${row}`;
+}
+
+function registerMove(x: number, y: number) {
+  const now = performance.now();
+  if (lastMoveAt === 0) {
+    queueEvent("pointer", "first movement", now);
+  } else if (now - lastMoveAt > IDLE_PAUSE_MS) {
+    queueEvent("pointer", `moved again after ${Math.round((now - lastMoveAt) / 1000)} s`, now);
+  }
+  lastMoveAt = now;
+  px = x;
+  py = y;
+  if (!hasPointer) {
+    hasPointer = true;
+    lastTickPx = x;
+    lastTickPy = y;
+  }
+}
+
+function queueEvent(type: SessionEventType, detail: string, at = performance.now()) {
+  pendingEvents.push({ type, detail, at });
+}
+
+/** Section whose box contains the vertical middle of the viewport. */
+function detectSection(): string | null {
+  const mid = window.innerHeight / 2;
+  const nodes = document.querySelectorAll<HTMLElement>("[data-section]");
+  for (const el of nodes) {
+    const r = el.getBoundingClientRect();
+    if (r.top <= mid && r.bottom > mid) return el.dataset.section ?? null;
+  }
+  return null;
+}
+
+function computeDepth(): number {
+  const doc = document.documentElement;
+  const total = doc.scrollHeight;
+  if (total <= 0) return 0;
+  return Math.min(100, Math.round(((window.scrollY + window.innerHeight) / total) * 100));
+}
+
+function clickLabel(target: EventTarget | null): string {
+  const el = target instanceof Element ? target : null;
+  const control = el?.closest("button, a, [role='button']");
+  const text = control?.textContent?.trim().replace(/\s+/g, " ");
+  if (text) return `"${text.slice(0, 40)}"`;
+  const section = el?.closest<HTMLElement>("[data-section]")?.dataset.section;
+  return section ? `in section ${section}` : "on page";
+}
+
+/* ---------- listeners ---------- */
+
+function onMouseMove(e: MouseEvent) {
+  registerMove(e.clientX, e.clientY);
+}
+
+function onPointerDown(e: PointerEvent) {
+  // Touch devices: taps stand in for the cursor.
+  if (e.pointerType !== "mouse") registerMove(e.clientX, e.clientY);
+}
+
+function onClick(e: MouseEvent) {
+  pendingClicks += 1;
+  queueEvent("click", clickLabel(e.target));
+}
+
+function onScroll() {
+  const y = window.scrollY;
+  scrollAccum += Math.abs(y - lastScrollY);
+  lastScrollY = y;
+  didScroll = true;
+}
+
+/* ---------- tick: the only place that writes to the store ---------- */
+
+function tick() {
+  const now = performance.now();
+  const dt = Math.max((now - lastTick) / 1000, 0.001);
+  lastTick = now;
+
+  const scrollY = window.scrollY;
+  const scrollVelocity = Math.round(Math.abs(scrollY - lastTickScrollY) / dt);
+  lastTickScrollY = scrollY;
+
+  const pointerVelocity = hasPointer ? Math.round(Math.hypot(px - lastTickPx, py - lastTickPy) / dt) : 0;
+  lastTickPx = px;
+  lastTickPy = py;
+
+  const section = detectSection();
+
+  // Heat = time: +1 per tick in the cursor cell, unless idle for more than HEAT_IDLE_MS.
+  const heatKey = hasPointer && now - lastMoveAt < HEAT_IDLE_MS ? heatCell(px, py) : null;
+
+  setState((prev) => {
+    let s: SessionState = {
+      ...prev,
+      timeOnPage: Math.round(elapsed(now) * 10) / 10,
+      scrolledPx: prev.scrolledPx + Math.round(scrollAccum),
+      scrollDepth: Math.max(prev.scrollDepth, computeDepth()),
+      scrollVelocity,
+      scrollPeak: Math.max(prev.scrollPeak, scrollVelocity),
+      clicks: prev.clicks + pendingClicks,
+      pointer: hasPointer && (px !== prev.pointer.x || py !== prev.pointer.y) ? { x: px, y: py } : prev.pointer,
+      pointerVelocity,
+      pointerPeak: Math.max(prev.pointerPeak, pointerVelocity),
+      velocityHistory: [...prev.velocityHistory, pointerVelocity].slice(-VELOCITY_HISTORY_SIZE),
+      isLive: prev.isLive || lastMoveAt !== 0 || didScroll,
+      currentSection: section,
+    };
+
+    if (heatKey) {
+      s.heat = { ...prev.heat, [heatKey]: (prev.heat[heatKey] ?? 0) + 1 };
+    }
+
+    if (section) {
+      s.dwell = { ...prev.dwell, [section]: Math.round(((prev.dwell[section] ?? 0) + dt) * 10) / 10 };
+    }
+
+    for (const ev of pendingEvents) s = withEvent(s, ev.type, ev.detail, elapsed(ev.at));
+
+    // Skip the initial assignment on load; log only real transitions.
+    if (section && prev.currentSection !== null && section !== prev.currentSection) {
+      s = withEvent(s, "scroll", `entered section ${section}`, elapsed(now));
+    }
+
+    if (!alertFired && scrollVelocity > SCROLL_ALERT_PX_S) {
+      alertFired = true;
+      s = withEvent(s, "alert", `scroll velocity spike: ${scrollVelocity} px/s`, elapsed(now));
+    }
+
+    return s;
+  });
+
+  scrollAccum = 0;
+  pendingClicks = 0;
+  pendingEvents = [];
+}
+
+/* ---------- public API ---------- */
+
+export function startTracking(): void {
+  if (running || typeof window === "undefined") return;
+  running = true;
+
+  t0 = performance.now();
+  lastTick = t0;
+  hasPointer = false;
+  lastMoveAt = 0;
+  lastScrollY = lastTickScrollY = window.scrollY;
+  scrollAccum = 0;
+  didScroll = false;
+  alertFired = false;
+  pendingEvents = [];
+  pendingClicks = 0;
+
+  setState(createInitialState(Date.now()));
+
+  const opts: AddEventListenerOptions = { passive: true };
+  window.addEventListener("mousemove", onMouseMove, opts);
+  window.addEventListener("pointerdown", onPointerDown, opts);
+  window.addEventListener("click", onClick, opts);
+  window.addEventListener("scroll", onScroll, opts);
+
+  intervalId = setInterval(tick, TICK_MS);
+}
+
+export function stopTracking(): void {
+  if (!running) return;
+  running = false;
+
+  window.removeEventListener("mousemove", onMouseMove);
+  window.removeEventListener("pointerdown", onPointerDown);
+  window.removeEventListener("click", onClick);
+  window.removeEventListener("scroll", onScroll);
+
+  if (intervalId !== null) clearInterval(intervalId);
+  intervalId = null;
+}
+
+/** Mark the session as converted (e.g. CTA pressed). Idempotent. */
+export function markConverted(detail = "converted"): void {
+  if (getSnapshot().converted) return;
+  const at = running ? elapsed() : 0;
+  setState((prev) => withEvent({ ...prev, converted: true }, "convert", detail, at));
+}
