@@ -26,6 +26,15 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
+/*
+ * Initial state of entrance animations. Only under html.motion-ready (inline script in layout.tsx,
+ * not set with prefers-reduced-motion), so without JS everything is visible. GSAP reveals via inline styles.
+ * Unlayered on purpose: wins over utilities.
+ */
+.motion-ready [data-reveal] {
+  opacity: 0;
+}
+
 @layer base {
   body {
     @apply bg-bg text-fg font-sans;

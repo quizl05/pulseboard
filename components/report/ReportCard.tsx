@@ -1,8 +1,22 @@
+import type { Ref } from "react";
 import { toPolylinePoints } from "@/lib/chart/trace";
-import { SAMPLE_REPORT, SAMPLE_VELOCITY } from "@/lib/session/sample";
 
-export function ReportCard() {
-  const { time, scrolledPx, clicks, conversion, dwell, verdict } = SAMPLE_REPORT;
+export interface ReportData {
+  status: "SAMPLE" | "LIVE";
+  /** "mm:ss" */
+  time: string;
+  scrolledPx: number;
+  clicks: number;
+  conversion: string;
+  /** Pointer speeds, px/s, oldest first */
+  velocity: number[];
+  /** section → seconds */
+  dwell: Record<string, number>;
+  verdict: string;
+}
+
+export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElement> }) {
+  const { status, time, scrolledPx, clicks, conversion, velocity, dwell, verdict } = data;
   const stats = [
     { label: "TIME ON PAGE", value: time },
     { label: "PX SCROLLED", value: scrolledPx.toLocaleString("en-US") },
@@ -13,10 +27,10 @@ export function ReportCard() {
   const maxDwell = Math.max(1, ...sections.map(([, s]) => s));
 
   return (
-    <article className="flex w-full max-w-[840px] flex-col gap-8 bg-paper p-[clamp(24px,4vw,56px)] font-mono text-ink">
+    <article ref={ref} className="flex w-full max-w-[840px] flex-col gap-8 bg-paper p-[clamp(24px,4vw,56px)] font-mono text-ink">
       <header className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-b border-ink pb-3.5 text-[11px]">
         <span>PULSEBOARD · SESSION REPORT</span>
-        <span>NO. 000001 · SAMPLE</span>
+        <span>NO. 000001 · {status}</span>
       </header>
 
       <dl className="flex flex-wrap justify-between gap-6 max-sm:grid max-sm:grid-cols-2">
@@ -37,7 +51,7 @@ export function ReportCard() {
           aria-hidden="true"
         >
           <polyline
-            points={toPolylinePoints(SAMPLE_VELOCITY)}
+            points={toPolylinePoints(velocity)}
             fill="none"
             stroke="var(--color-ink)"
             strokeWidth={1.25}

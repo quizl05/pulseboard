@@ -15,6 +15,8 @@ const X_LABELS = ["−12 s", "−9 s", "−6 s", "−3 s", "0"];
 const FLAT_TICKS = 20;
 
 const SIGNAL_GLOW = "color-mix(in srgb, var(--color-signal) 75%, transparent)";
+/** Sample → live: the SVG sample fades out while the live canvas fades in */
+const CROSSFADE = "transition-opacity duration-400 motion-reduce:transition-none";
 
 const yFor = (v: number) => toY(v, MAX, VB_H);
 /** value → % from top of the plot box */
@@ -28,8 +30,7 @@ interface VelocityChartProps {
 export function VelocityChart({ samples }: VelocityChartProps) {
   const { isLive, pointerVelocity, velocityHistory } = useSession();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fallbackRef = useRef<SVGPolylineElement>(null);
-  usePulseTrace(canvasRef, fallbackRef, samples);
+  usePulseTrace(canvasRef);
 
   const last = isLive ? pointerVelocity : (samples.at(-1) ?? 0);
   const points = toPolylinePoints(samples, MAX, VB_W, VB_H);
@@ -60,6 +61,7 @@ export function VelocityChart({ samples }: VelocityChartProps) {
           {Y_TICKS.map((v) => (
             <span
               key={v}
+              data-reveal="y-label"
               className="absolute right-2 -translate-y-1/2 tabular-nums"
               style={{ top: topPct(v) }}
             >
@@ -88,10 +90,10 @@ export function VelocityChart({ samples }: VelocityChartProps) {
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            {/* SSR / no-JS fallback; hidden once the canvas draws */}
+            {/* sample (also the SSR / no-JS line); fades out when the visitor goes live */}
             <polyline
-              ref={fallbackRef}
               points={points}
+              className={`${CROSSFADE} ${isLive ? "opacity-0" : "opacity-100"}`}
               fill="none"
               stroke="var(--color-signal)"
               strokeWidth={1.75}
@@ -102,11 +104,11 @@ export function VelocityChart({ samples }: VelocityChartProps) {
             />
           </svg>
 
-          {/* live trace + head marker; bleeds past the plot so the glow isn't clipped */}
+          {/* live trace + head marker; bleeds past the plot so the glow isn't clipped; fades in on going live */}
           <canvas
             ref={canvasRef}
             aria-hidden="true"
-            className="pointer-events-none absolute"
+            className={`pointer-events-none absolute ${CROSSFADE} ${isLive ? "opacity-100" : "opacity-0"}`}
             style={{
               inset: -TRACE_BLEED,
               width: `calc(100% + ${2 * TRACE_BLEED}px)`,
@@ -117,7 +119,7 @@ export function VelocityChart({ samples }: VelocityChartProps) {
       </div>
 
       {/* X axis ticks + labels */}
-      <div className="ml-9 h-1.5" style={ticksStyle} />
+      <div data-reveal="x-ticks" className="ml-9 h-1.5 origin-left" style={ticksStyle} />
       <div className="mt-2 flex justify-between pl-12 text-[11px] text-muted">
         {X_LABELS.map((l) => (
           <span key={l}>{l}</span>

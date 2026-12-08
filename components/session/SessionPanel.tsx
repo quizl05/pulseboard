@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatTime } from "@/lib/format";
 import { useSession } from "@/lib/session/store";
-
-/** Seconds → "mm:ss" */
-function formatTime(seconds: number): string {
-  const total = Math.floor(seconds);
-  const mm = String(Math.floor(total / 60)).padStart(2, "0");
-  const ss = String(total % 60).padStart(2, "0");
-  return `${mm}:${ss}`;
-}
 
 /** Whether any part of the first element matching `selector` is in the viewport */
 function useInView(selector: string, initial: boolean): boolean {

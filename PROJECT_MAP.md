@@ -14,32 +14,36 @@ Next.js (App Router) · TypeScript · Tailwind · Chart.js (react-chartjs-2) · 
 - `npm run dev` — запуск
 - `npm run build` — сборка
 - `npm run lint` — линт
-- `npm run shots` — полностраничные скриншоты 375 / 768 / 1440 в `screenshots/`; `npm run shots -- --live` — 1440, водит мышью по hero 3 с → `hero-live-1440.png`, ждёт 2.5 с → `hero-flat-1440.png`, проходит мышью по всей странице → `attention-live-1440.png`, `funnel-live-1440.png` и `overlay-1440.png` (оверлей включён) (нужен запущенный `npm run dev`; на новой машине сначала `npx playwright install chromium`)
+- `npm run shots` — полностраничные скриншоты 375 / 768 / 1440 в `screenshots/`; `npm run shots -- --live` — 1440, водит мышью по hero 3 с → `hero-live-1440.png`, ждёт 2.5 с → `hero-flat-1440.png`, проходит мышью по всей странице → `attention-live-1440.png`, `funnel-live-1440.png` и `overlay-1440.png` (оверлей включён); затем на новой странице медленный скролл колесом → `alert-armed-1440.png`, рывок колесом → `alert-triggered-1440.png`; затем скролл до тарифов, наведение на них, клик по trial → `stream-live-1440.png`; проход по странице и клик Download → `pulseboard-session-report.png` (нужен запущенный `npm run dev`; на новой машине сначала `npx playwright install chromium`)
 
 ## Структура
 <!-- Обновлять при создании / удалении файлов. Одна строка на файл: путь — что делает -->
 ```
 app/
-  layout.tsx        — корневой layout, metadata (title/description), шрифты (next/font), globals.css, SessionProvider
-  page.tsx          — все 7 секций (Hero → Pricing, статичные на sample) + Footer + SessionPanel
-  globals.css       — Tailwind, токены в @theme, базовые стили body (сетка)
+  layout.tsx        — корневой layout, metadata (title/description), шрифты (next/font), globals.css; инлайн-скрипт motion-ready в <head>; MotionReady, SmoothScroll, SessionProvider
+  page.tsx          — все 7 секций (Hero → Pricing) + Footer + SessionPanel + Crosshair + SectionCalibration
+  globals.css       — Tailwind, токены в @theme, базовые стили body (сетка), `.motion-ready [data-reveal] { opacity: 0 }`
   favicon.ico       — стартовый фавикон
 components/
   sections/         — секции страницы
-    Hero.tsx        — секция signal (серверная): шапка, h1, клиентские островки HeroStatus / VelocityChart / HeroReadings
+    Hero.tsx        — секция signal (серверная, calibrate=false): шапка (data-reveal="hero-head"), TypedHeadline, клиентские островки HeroIntro / HeroStatus / VelocityChart / HeroReadings
     Attention.tsx   — секция attention (серверная): текст передаётся в AttentionLive, fallback-полосы
     Funnel.tsx      — секция funnel (серверная): заголовок, «62%», STEPS (sample), FunnelLive
-    Alert.tsx       — секция alert (пропсы triggered, peak, history), без номера: правило, заголовок, пик, гистограмма
-    Stream.tsx      — секция stream (статичная): текст, счётчик событий, EventFeed
-    Report.tsx      — секция report (статичная): заголовок, ReportCard, кнопка Download (без действия)
+    Alert.tsx       — секция alert (серверная), без номера: верхняя линия = rule Section (group-has перекраска), нижняя = border-b, фон через :has([data-alert]); содержимое — AlertLive
+    Stream.tsx      — секция stream (серверная): текст, StreamCount, StreamFeed
+    Report.tsx      — секция report (серверная): заголовок, ReportLive
     Pricing.tsx     — секция pricing, без номера: h2, CTA (data-cta="trial"), TrialNote, PricingRows (секция серверная)
   stream/
-    EventFeed.tsx   — таблица событий T+ / EVENT / DETAIL (проп events, новые сверху)
+    EventFeed.tsx   — таблица событий T+ / EVENT / DETAIL (пропсы events — новые сверху, total)
+    StreamLive.tsx  — (client) StreamCount и StreamFeed: sample до isLive, потом последние 10 из store и eventCount
   report/
-    ReportCard.tsx  — «бумажная» карточка-отчёт на SAMPLE_REPORT + SAMPLE_VELOCITY
+    ReportCard.tsx  — «бумажная» карточка-отчёт (пропсы data: ReportData, ref)
+    ReportLive.tsx  — (client) данные карточки (sample → store, раз в 1 с), вердикт, кнопка Download PNG (html-to-image)
   pricing/
     TrialNote.tsx   — (client) строка под кнопкой, меняется после конверсии
     PricingRows.tsx — 3 тарифа строками (data-tier: bench, lab, observatory)
+  alert/
+    AlertLive.tsx   — (client) статус ARMED/TRIGGERED (data-alert), заголовок, пик, гистограмма: sample до isLive, потом из store
   funnel/
     FunnelChart.tsx — воронка (пропсы steps, currentIndex): строки с барами + один маркер «◂ YOU», который переезжает
     FunnelLive.tsx  — (client) шаг посетителя из store (useSessionValue), FunnelChart + живая подпись STEP n OF 5
@@ -48,25 +52,39 @@ components/
     HeatMap.tsx     — (client) карта: 2 canvas (sample / live, crossfade), полосы секций по реальным высотам
     HeatOverlay.tsx — (client) canvas 24×80 на весь документ (портал в body, pixelated, ×0.45)
   hero/
-    VelocityChart.tsx — (client) график скорости курсора: сетка/оси в DOM+SVG, линия на canvas (usePulseTrace), NOW, подсказка A2
+    VelocityChart.tsx — (client) график скорости курсора: сетка/оси в DOM+SVG, sample — SVG polyline, live — canvas (usePulseTrace), кроссфейд 400 мс на isLive; NOW, подсказка A2; метки интро y-label / x-ticks
+    TypedHeadline.tsx — h1 «Move your mouse.» (серверный): aria-label, символы-span (aria-hidden, data-reveal="char"), каретка ▍ (data-caret, absolute — без ширины)
+    HeroIntro.tsx   — (client) запускает useHeroIntro, ничего не рендерит
     HeroStatus.tsx  — (client) «● SAMPLE · MOVE TO GO LIVE» → «● LIVE»
     HeroReadings.tsx — (client) CURSOR X / Y / PEAK: sample до isLive, потом из store
   session/
     SessionPanel.tsx — (client) фиксированная панель «YOUR SESSION»: время, px, клики, conversion
+  motion/
+    SmoothScroll.tsx — (client) Lenis на тикере GSAP (ScrollTrigger.update на scroll), якоря href="#…" через lenis.scrollTo; выключен при reduced motion и pointer: coarse; ничего не рендерит
+    MotionReady.tsx — (client) держит класс motion-ready на <html> в синхроне с reduced motion (useLayoutEffect), восстанавливает после dev-remount
+    Crosshair.tsx   — (client) A4: слой перекрестия (2 линии fg/12 + метка «x · y»), fixed z-40, aria-hidden, pointer-events none; логика в useCrosshair
+    SectionCalibration.tsx — (client) запускает useSectionCalibration, ничего не рендерит
   dashboard/        — части дашборда (KpiCard, LineChart, EventFeed, ...)
   layout/
     Footer.tsx      — футер: border-top fg, моно 12px muted, пометка о концепте
   ui/               — кнопки, бейджи, карточки
-    Section.tsx     — <section id data-section>, px clamp(20px,5.5vw,80px), border-top line (noBorder для первой)
-    SectionHeading.tsx — общий h2 секций
-    SectionLabel.tsx — моно-подпись 12px muted «02 / ATTENTION»
+    Section.tsx     — <section id data-section data-calibrate> relative, px clamp(20px,5.5vw,80px); верхняя граница — элемент 1px (data-reveal="rule", цвет ruleClassName, noBorder — без неё), метка «Y 01920» справа вверху (data-reveal="coord"); calibrate=false у hero
+    SectionHeading.tsx — общий h2 секций (data-reveal="heading")
+    SectionLabel.tsx — моно-подпись 12px muted «02 / ATTENTION» (data-reveal="label")
 scripts/
   screenshot.mjs    — Playwright-скриншоты для `npm run shots`
 hooks/              — анимационные и утилитарные хуки
   useHeatCanvas.ts  — рисует heat на canvas: sample или live из store, ≤ 2 раз/с, только когда виден
   useSectionBands.ts — реальные позиции секций в долях высоты документа (ResizeObserver на body)
-  usePulseTrace.ts  — A1: canvas-линия пульса (rAF, интерполяция между тиками, свечение, след, голова)
+  usePulseTrace.ts  — A1: canvas-линия пульса, только live (rAF, интерполяция между тиками, свечение, след, голова); до isLive canvas пуст
+  useReducedMotion.ts — prefers-reduced-motion через useSyncExternalStore (подписка на change), на сервере false
+  useHeroIntro.ts   — A3: интро hero (GSAP timeline): шапка stagger, печать h1 по 35 мс, мигающая каретка до первого движения, засечки X scaleX, подписи Y снизу вверх
+  useCrosshair.ts   — A4: перекрестие за мышью, transform в rAF, без React state; только pointer: fine и без reduced motion
+  useSectionCalibration.ts — A11: метки «Y 01920» (ResizeObserver на body + resize) и разовая калибровка секций по ScrollTrigger (top 80%)
 lib/
+  motion/
+    gsap.ts         — единая точка импорта { gsap, ScrollTrigger }; плагин регистрируется один раз, только в браузере
+    ready.ts        — REDUCED_MOTION_QUERY, MOTION_READY_CLASS, MOTION_READY_SCRIPT (инлайн-скрипт <head> с предохранителем 5 с), isMotionReady(); без React
   chart/
     heat.ts         — drawHeat: сетка 24×80 в буфер canvas, края по целым пикселям
     color.ts        — cssColorToRgb: CSS-цвет → "r, g, b" для canvas
@@ -75,8 +93,9 @@ lib/
     store.ts        — внешнее хранилище сессии (subscribe/getSnapshot/setState), типы, константы тика/лимитов, хуки useSession() и useSessionValue(select)
     tracker.ts      — startTracking/stopTracking/markConverted: слушатели DOM, тик 100 мс пишет в store
     SessionProvider.tsx — клиентский компонент, запускает трекер в useEffect
-    constants.ts    — VELOCITY_HISTORY_SIZE (120), HEAT_COLS/HEAT_ROWS, SECTION_ORDER; без React: можно импортировать в серверные компоненты
+    constants.ts    — VELOCITY_HISTORY_SIZE (120), SCROLL_BUCKET_MS (250) / SCROLL_HISTORY_SIZE (40) / SCROLL_ALERT_PX_S (1500), HEAT_COLS/HEAT_ROWS, SECTION_ORDER; без React: можно импортировать в серверные компоненты
     sample.ts       — SAMPLE_VELOCITY (120 значений: 4 всплеска + рябь) , SAMPLE_HEAT (ромбы вокруг 9 центров), SAMPLE_SCROLL_HIST (40) / SAMPLE_SCROLL_PEAK, SAMPLE_EVENTS (10), SAMPLE_REPORT, детерминированные, до выхода в live
+  format.ts         — formatTime (mm:ss): SessionPanel, ReportLive
   mock-data.ts      — генераторы фейковых данных
   chart-config.ts   — общие настройки Chart.js
 ```
@@ -92,8 +111,13 @@ lib/
 
 ## Статус
 <!-- Текущий этап из PLAN.md + что сделано последним -->
-- Текущий этап: 2.5 (этапы 0, 1 и 2.1–2.4 готовы)
-- Последнее изменение: 2.4. Живая воронка: maxSectionIndex в store, шаг посетителя, маркер переезжает. Проверено в браузере (шаги 1→2→3→5) и `shots -- --live`.
+- Текущий этап: 3.3 (этапы 0–2, 3.1, 3.2 готовы)
+- Последнее изменение: 3.2. A3 (интро hero: шапка, печать h1, каретка, оси), переход sample → live (кроссфейд 400 мс), A4 (перекрестие), A11 (калибровка секций + метки Y). `build` и `lint` чистые; Playwright на прод-сборке: 3 кадра hero через 300 мс (0 / 8 / 16 символов), кадр середины калибровки funnel, без сдвига h1, без JS и с reduced motion всё видно сразу (0 скрытых [data-reveal], инлайн-стилей GSAP нет), перезагрузка внизу страницы — ничего не остаётся скрытым, на тач-устройстве нет перекрестия; ошибок и предупреждений в консоли нет (prod и dev). `npm run shots` не перезапускался.
+- Ранее (3.1): Основа анимаций: lib/motion/gsap.ts, useReducedMotion (usePulseTrace переведён на него), SmoothScroll (Lenis + GSAP ticker) в layout. Порог алерта 2500 → 1500 px/s. `build` и `lint` чистые; Playwright на прод-сборке: чтение → ARMED, рывок → TRIGGERED (5/5 с Lenis и без); линия пульса, карта, воронка, панель, якорь, отключение Lenis при reduced motion (на лету) и на тач-устройстве проверены, ошибок в консоли нет. `npm run shots` не перезапускался.
+- Ранее (2.7): Живой отчёт и скачивание PNG. `build` и `lint` чистые; PNG из `shots -- --live` просмотрен (шрифты страницы), состояния кнопки и ошибка проверены в браузере.
+- Ранее (2.6): Живая лента событий, hover-события, единые тексты. `build` и `lint` чистые; `shots -- --live` (stream), пороги hover (300 мс / 5 с) проверены в браузере, ошибок в консоли нет.
+- Ранее (2.5): Живой алерт: scrollHistory / alertSnapshot в store, AlertLive, перекраска 300 мс. `build` и `lint` чистые; `shots -- --live` (ARMED после медленного скролла, TRIGGERED после рывка), ошибок гидратации нет, при reduced motion transition-property: none.
+- Ранее (2.4): Живая воронка: maxSectionIndex в store, шаг посетителя, маркер переезжает. Проверено в браузере (шаги 1→2→3→5) и `shots -- --live`.
 - Ранее (2.3): Живая тепловая карта, реальные полосы секций, LONGEST DWELL из store, оверлей на страницу. Проверено `shots -- --live` и в браузере: ошибок в консоли нет.
 - Ранее (2.2): Живая линия пульса в Hero (A1, A2) на canvas, статус LIVE, живые показания. Проверено скриншотами `shots -- --live`, ошибок гидратации нет, reduced-motion перерисовывает только на тиках.
 - Ранее (2.1): Конверсия по кнопке trial, живая строка под ней; проверено в браузере (панель 100%).
@@ -119,7 +143,7 @@ lib/
 - Каждая анимация в своём хуке, чтобы её можно было отключить отдельно
 - Сессия: без сети и localStorage. Слушатели (passive) пишут только в переменные модуля `tracker.ts`; в store пишет только `tick()` раз в 100 мс (исключение: `markConverted`). Снапшот иммутабельный, `heat` копируется только на тиках, где добавлялось тепло
 - Секции страницы помечаются `data-section="id"`; текущая секция — та, что пересекает середину вьюпорта
-- `velocityHistory` хранит скорость **курсора** (для линии пульса); скорость скролла есть только текущая + пик
+- `velocityHistory` хранит скорость **курсора** (для линии пульса); для скролла — текущая, пик и `scrollHistory` (см. ниже)
 - `scrollDepth` — максимум достигнутой глубины, а не текущая; `scrolledPx` — суммарный путь в обе стороны
 - `heat` считает **время**: каждый тик (100 мс) +1 в клетку под курсором, но только если с последнего движения/тапа прошло < 5 с (`HEAT_IDLE_MS`); долгий простой не копится. Клетка считается относительно всего документа: col = pageX / scrollWidth × 24, row = pageY / scrollHeight × 80. Так курсор, стоящий на месте во время скролла, тоже греет новые строки
 - `pointer` — координаты вьюпорта (client), для перекрестия
@@ -132,7 +156,7 @@ lib/
 - `lib/session/store.ts` импортируется только из клиентских компонентов: он тянет `useSyncExternalStore`, и серверный компонент на нём падает при сборке. Общие для сервера и клиента константы лежат в `constants.ts` (store реэкспортирует их)
 - Сэмплы округляются до целых: Math.exp/sin могут отличаться в последних битах между сервером и браузером → hydration mismatch
 - VelocityChart: шкала 0–3000, в viewBox 1000×340 значение 3000 стоит на y=20 (запас сверху под свечение). Подписи оси Y и маркер — HTML поверх SVG, позиция в % от той же функции `toY` (lib/chart/trace.ts), поэтому совпадают при любом растяжении (preserveAspectRatio none)
-- Hero серверный, живые части — клиентские островки. На сервере и до `isLive` показывается SAMPLE_VELOCITY; SVG-polyline остаётся как SSR/no-JS fallback и прячется (display:none), как только canvas нарисовал первый кадр
+- Hero серверный, живые части — клиентские островки. Sample (SAMPLE_VELOCITY) — только SVG-polyline (он же SSR/no-JS); canvas рисует только live. На `isLive` polyline гаснет, canvas проявляется: CSS transition-opacity 400 мс, при reduced motion без перехода
 - Линия пульса (`usePulseTrace`): без setState на кадр — store читается через `subscribe`, canvas рисуется императивно. Интерполяция: на тике новая точка стоит на шаг правее края и за 100 мс (TICK_MS) въезжает, голова = lerp двух последних значений. rAF работает только когда live, plot виден (IntersectionObserver), вкладка не скрыта и нет reduced-motion
 - Canvas выходит за plot на `TRACE_BLEED` = 12px с каждой стороны, чтобы свечение и голова не обрезались; линия клипуется по ширине plot. Вертикаль та же, что у SVG-сетки (`toY`, viewBox 340)
 - Цвет signal canvas берёт из CSS-переменной `--color-signal` (через ctx.fillStyle → rgb)
@@ -150,9 +174,26 @@ lib/
 - Шаг воронки = максимальный достигнутый: converted → 4, дошёл до pricing → 3, до funnel или дальше → 2, isLive → 1, иначе 0. На сервере и при гидратации — 2 (через `useSessionValue(select, serverValue)`); сразу после загрузки маркер уезжает на реальный шаг
 - Маркер «◂ YOU» — один слой поверх строк с теми же колонками (константы COL_* в FunnelChart), двигается только transform: translateY(шаг × 76px) и translateX(pct% ширины бара), 400 мс; цвета строк — transition-colors 400 мс. Высота строки 76px зашита в ROW_H — менять вместе с h-[76px]
 - Воронка: «62%» = доля дошедших до шага 3, не дошедших до шага 4 ((58−22)/58); при смене чисел пересчитать
+- Скорость скролла: `scrollHistory` — 40 окон по 250 мс (10 с), в окне максимум скоростей тиков, которые в нём закончились; стартует нулями. Тик 100 мс, поэтому окна закрываются через 2–3 тика (ссылка на массив меняется ~4 раза/с). `alertSnapshot` — копия при первом scrollVelocity > SCROLL_ALERT_PX_S **плюс незакрытое окно** (иначе самого всплеска в копии может не быть), дальше не меняется
+- Alert: секция серверная, состояние — `data-alert="triggered|armed"` на первой строке AlertLive, рамка и фон секции через `has-data-[alert=triggered]:`. До isLive — sample (TRIGGERED), после — ARMED / TRIGGERED по `alertSnapshot`. Цвета `transition-colors` 300 мс (`motion-reduce:transition-none`), заголовок без анимации (вспышка — A8, этап 3)
 - Alert рисует свои border-top/bottom (через `noBorder` у Section, чтобы цвета не конфликтовали); поэтому у следующей секции (`Stream.tsx`) тоже `noBorder`, иначе линия двойная
 - Тач: `pointerdown` с pointerType ≠ mouse засчитывается как движение курсора
+- Тексты событий задаются в `tracker.ts`, SAMPLE_EVENTS повторяет их точно: «first movement recorded», «moved again after N s», «reached section · {id}», «“{текст кнопки}”» (без «→») / «in {id}» (вне секций «on page»), «scroll velocity spike», hover — метка, «trial started»
+- Hover: элементы с `data-track-hover="{метка}"`, ≥ 300 мс на элементе, не чаще раза в 5 с на элемент; touch не считается (pointerType)
+- Лента: подсвечены только `convert` (signal) и `alert` (alert), остальные типы — `body`. Перерисовка только на новых событиях; ключ строки — порядковый номер события (total − i)
+- Отчёт: обновляется `setInterval` раз в 1 с (не подписка на store); `velocityHistory` дополняется нулями до 120. Вердикт: converted → алерт (`alertSnapshot`) → reader
+- PNG: `html-to-image` импортируется только по клику; ссылка скачивания не вставляется в DOM, чтобы трекер не считал её клик
+- Клик трекер ловит в capture-фазе: подпись кнопки читается до того, как её обработчик сменит текст («Rendering…»)
+- **Входные анимации (motion-ready).** Контент виден без JS. Начальное скрытое состояние только у `[data-reveal]` и только под `html.motion-ready` (CSS вне слоёв, чтобы утилиты не перебили). Класс ставит инлайн-скрипт в `<head>` до первой отрисовки, если нет reduced motion; `<html suppressHydrationWarning>`. Предохранитель: если приложение не запустилось за 5 с, скрипт снимает класс и ставит `__pbMotionOff` (анимаций в этот заход не будет). `MotionReady` (useLayoutEffect) возвращает класс после dev-remount (React сбрасывает атрибуты <html>) и снимает/ставит его при смене reduced motion
+- Анимационные хуки запускаются только если `!reduced && isMotionReady()` (класс точнее, чем значение хука при гидратации: там оно серверное, false). Всё создаётся в `gsap.context`, на размонтировании `ctx.revert()` (инлайн-стили и ScrollTrigger удаляются). От GSAP только fromTo/to: начальное состояние из from, CSS лишь прячет до старта
+- A3: печать — opacity символов по 35 мс, без изменения текста; ширина h1 со span = ширина сплошного текста (813,3 / 813,2 px). Каретка — глиф ▍ font-mono 0.72em, absolute на базовой линии (bottom 0.3em = нижний вынос шрифта), мигает timeline 0.53 с (steps через set), гаснет на первом mousemove или pointerdown (тач); флаг модуля — не возвращается при перезапуске эффекта. Интро не трогает подзаголовок, график-sample и показания
+- A4: перекрестие выключено при reduced motion (как и на тач-устройствах): это анимация из motion spec, следующая за курсором. Метка отступает 10 px от курсора и переходит на другую сторону у правого (140 px) и нижнего (32 px) края. z-40 — ниже SessionPanel (z-50)
+- A11: калибруются все секции, кроме hero (у него своё интро; «Y 00000» врезалась бы в шапку). Граница секции теперь элемент 1px (CSS-border не масштабируется), секции стали на 1px ниже там, где высота не задана min-h. Alert: верхняя граница — rule (перекраска `group-has-[[data-alert=triggered]]`), нижняя — border-b; у Stream rule нет, его верхнюю линию даёт border-b Alert. В Alert «подпись» = строка статуса AlertLive, в Pricing подписи нет. Старт `top 80%`; секции, которые на момент монтирования уже ниже старта (перезагрузка, якорь), проигрываются сразу (`st.progress > 0`), флаг played — один раз
+- Метка «Y 01920» пустая без JS (заполняется textContent), видна и при reduced motion
+- GSAP импортировать только из `@/lib/motion/gsap` (там регистрация ScrollTrigger). Проверка reduced motion в JS — только через `useReducedMotion` (CSS — `motion-reduce:`); в эффектах он идёт в зависимости, смена настройки пересоздаёт эффект
+- Lenis: один экземпляр в `SmoothScroll`, `autoRaf: false`, кадры от `gsap.ticker` (`lenis.raf(t * 1000)`), `lagSmoothing(0)`; при размонтировании — `ticker.remove`, `lagSmoothing(500, 33)` (дефолт GSAP), `lenis.destroy()`. Не создаётся при reduced motion и `(pointer: coarse)`: там нативный скролл. Якоря `a[href^="#"]` — свой обработчик (опция Lenis `anchors` выключена): `lenis.scrollTo`, затем `history.pushState`; модифицированные клики и неизвестные id отдаются браузеру. Стили `lenis/dist/lenis.css` импортируются в компоненте
+- Трекер с Lenis не менялся: он читает `window.scrollY`, Lenis двигает настоящий скролл окна
+- **Порог алерта 1500 px/s** (было 2500). Замеры Playwright на прод-сборке, пик тика 100 мс: «чтение» (колесо 100 px каждые 250 мс, 4 с) — 548–667 с Lenis, 1026–1242 без Lenis (нативное плавное колесо Chromium сжимает щелчок в ~100 мс); «рывок» (30 × 120 px) — 2422–4043 с Lenis, 3666–4800 без. Lenis сглаживает рывок примерно до средней скорости ввода, поэтому медленный рывок (Playwright шлёт колесо не каждые 16 мс, а за 1,0–1,5 с на 30 событий) с порогом 2500 давал 2422 и не срабатывал (1 из 11). 1500 — ~2,2× выше чтения с Lenis, ~1,2× выше худшего нативного чтения и ~1,6× ниже самого медленного рывка; ≈ 1,7 экрана в секунду при высоте 900 px
 
 ## Известные проблемы / TODO
-- Трекер не пишет события `hover` (тип есть, есть только в SAMPLE_EVENTS): добавить при подключении живых данных
-- Тексты деталей в SAMPLE_EVENTS («reached section · x», «first movement recorded») отличаются от tracker.ts («entered section x», «first movement»): согласовать там же
+- Пока нет

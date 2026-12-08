@@ -1,4 +1,4 @@
-import { ReportCard } from "@/components/report/ReportCard";
+import { ReportLive } from "@/components/report/ReportLive";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { SectionLabel } from "@/components/ui/SectionLabel";
@@ -11,11 +11,7 @@ export function Report() {
         <SectionHeading>Your visit, as a report.</SectionHeading>
       </div>
 
-      <ReportCard />
-
-      <button type="button" className="min-h-12 border border-fg px-[22px] font-mono text-[13px]">
-        Download report (PNG)
-      </button>
+      <ReportLive />
     </Section>
   );
 }

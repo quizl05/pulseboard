@@ -1,6 +1,9 @@
 import {
   HEAT_COLS,
   HEAT_ROWS,
+  SCROLL_ALERT_PX_S,
+  SCROLL_BUCKET_MS,
+  SCROLL_HISTORY_SIZE,
   TICK_MS,
   VELOCITY_HISTORY_SIZE,
   createInitialState,
@@ -13,8 +16,9 @@ import {
 import { SECTION_ORDER } from "./constants";
 
 const IDLE_PAUSE_MS = 3000;
-const SCROLL_ALERT_PX_S = 2500;
 const HEAT_IDLE_MS = 5000; // pointer idle longer than this stops adding heat
+const HOVER_MIN_MS = 300; // dwell on a [data-track-hover] element before it is logged
+const HOVER_REPEAT_MS = 5000; // at most one hover event per element in this period
 
 /* ---------- mutable tracker state (never rendered directly) ---------- */
 
@@ -38,6 +42,13 @@ let scrollAccum = 0; // px scrolled since last tick (abs)
 let lastTickScrollY = 0;
 let didScroll = false;
 let alertFired = false;
+let bucketStart = 0; // performance.now() at the start of the current scroll-history window
+let bucketMax = 0; // max scroll velocity of the ticks in the current window
+
+// hover over [data-track-hover]
+let hoverEl: HTMLElement | null = null;
+let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+let hoverLoggedAt = new WeakMap<HTMLElement, number>();
 
 // events raised between ticks
 let pendingEvents: { type: SessionEventType; detail: string; at: number }[] = [];
@@ -60,7 +71,7 @@ function heatCell(clientX: number, clientY: number): string {
 function registerMove(x: number, y: number) {
   const now = performance.now();
   if (lastMoveAt === 0) {
-    queueEvent("pointer", "first movement", now);
+    queueEvent("pointer", "first movement recorded", now);
   } else if (now - lastMoveAt > IDLE_PAUSE_MS) {
     queueEvent("pointer", `moved again after ${Math.round((now - lastMoveAt) / 1000)} s`, now);
   }
@@ -103,12 +114,37 @@ function clickLabel(target: EventTarget | null): string {
   const el = target instanceof Element ? target : null;
   const control = el?.closest("button, a, [role='button']");
   const text = control?.textContent?.trim().replace(/\s+/g, " ");
-  if (text) return `"${text.slice(0, 40)}"`;
+  // Decorative trailing arrow is not part of the label.
+  if (text) return `“${text.replace(/\s*→$/, "").slice(0, 40)}”`;
   const section = el?.closest<HTMLElement>("[data-section]")?.dataset.section;
-  return section ? `in section ${section}` : "on page";
+  return section ? `in ${section}` : "on page";
+}
+
+function setHover(el: HTMLElement | null) {
+  if (el === hoverEl) return; // moving between children keeps the timer
+  if (hoverTimer !== null) clearTimeout(hoverTimer);
+  hoverTimer = null;
+  hoverEl = el;
+  if (!el) return;
+  hoverTimer = setTimeout(() => {
+    const now = performance.now();
+    if (now - (hoverLoggedAt.get(el) ?? -Infinity) < HOVER_REPEAT_MS) return;
+    hoverLoggedAt.set(el, now);
+    queueEvent("hover", el.dataset.trackHover ?? "", now);
+  }, HOVER_MIN_MS);
 }
 
 /* ---------- listeners ---------- */
+
+// Mouse and pen only: a tap is not a hover.
+function onPointerOver(e: PointerEvent) {
+  if (e.pointerType === "touch") return;
+  setHover(e.target instanceof Element ? e.target.closest<HTMLElement>("[data-track-hover]") : null);
+}
+
+function onPointerOut(e: PointerEvent) {
+  if (e.relatedTarget === null) setHover(null); // left the window
+}
 
 function onMouseMove(e: MouseEvent) {
   registerMove(e.clientX, e.clientY);
@@ -149,6 +185,19 @@ function tick() {
   lastTickPx = px;
   lastTickPy = py;
 
+  // Scroll history: a tick's velocity counts toward the window it ends in; each window that closes pushes its max.
+  // A throttled tick (background tab) can span several windows: the extra ones get its average velocity.
+  bucketMax = Math.max(bucketMax, scrollVelocity);
+  const closed = Math.floor((now - bucketStart) / SCROLL_BUCKET_MS);
+  const pushed: number[] = [];
+  if (closed > 0) {
+    pushed.push(bucketMax);
+    for (let i = 1; i < Math.min(closed, SCROLL_HISTORY_SIZE); i++) pushed.push(scrollVelocity);
+    bucketStart += closed * SCROLL_BUCKET_MS;
+    bucketMax = 0;
+  }
+  const openBucket = bucketMax; // window in progress (0 if one just closed)
+
   const section = detectSection();
 
   // Heat = time: +1 per tick in the cursor cell, unless idle for more than HEAT_IDLE_MS.
@@ -162,6 +211,9 @@ function tick() {
       scrollDepth: Math.max(prev.scrollDepth, computeDepth()),
       scrollVelocity,
       scrollPeak: Math.max(prev.scrollPeak, scrollVelocity),
+      scrollHistory: pushed.length
+        ? [...prev.scrollHistory, ...pushed].slice(-SCROLL_HISTORY_SIZE)
+        : prev.scrollHistory,
       clicks: prev.clicks + pendingClicks,
       pointer: hasPointer && (px !== prev.pointer.x || py !== prev.pointer.y) ? { x: px, y: py } : prev.pointer,
       pointerVelocity,
@@ -184,12 +236,16 @@ function tick() {
 
     // Skip the initial assignment on load; log only real transitions.
     if (section && prev.currentSection !== null && section !== prev.currentSection) {
-      s = withEvent(s, "scroll", `entered section ${section}`, elapsed(now));
+      s = withEvent(s, "scroll", `reached section · ${section}`, elapsed(now));
     }
 
     if (!alertFired && scrollVelocity > SCROLL_ALERT_PX_S) {
       alertFired = true;
-      s = withEvent(s, "alert", `scroll velocity spike: ${scrollVelocity} px/s`, elapsed(now));
+      // If the spike's window is still open it is not in scrollHistory yet: append it to the copy.
+      s.alertSnapshot = pushed.length
+        ? [...s.scrollHistory]
+        : [...s.scrollHistory, openBucket].slice(-SCROLL_HISTORY_SIZE);
+      s = withEvent(s, "alert", "scroll velocity spike", elapsed(now));
     }
 
     return s;
@@ -214,16 +270,22 @@ export function startTracking(): void {
   scrollAccum = 0;
   didScroll = false;
   alertFired = false;
+  bucketStart = t0;
+  bucketMax = 0;
   pendingEvents = [];
   pendingClicks = 0;
+  hoverLoggedAt = new WeakMap();
 
   setState(createInitialState(Date.now()));
 
   const opts: AddEventListenerOptions = { passive: true };
   window.addEventListener("mousemove", onMouseMove, opts);
   window.addEventListener("pointerdown", onPointerDown, opts);
-  window.addEventListener("click", onClick, opts);
+  // Capture: read the control's label before its own handler can change it.
+  window.addEventListener("click", onClick, { passive: true, capture: true });
   window.addEventListener("scroll", onScroll, opts);
+  window.addEventListener("pointerover", onPointerOver, opts);
+  window.addEventListener("pointerout", onPointerOut, opts);
 
   intervalId = setInterval(tick, TICK_MS);
 }
@@ -234,15 +296,18 @@ export function stopTracking(): void {
 
   window.removeEventListener("mousemove", onMouseMove);
   window.removeEventListener("pointerdown", onPointerDown);
-  window.removeEventListener("click", onClick);
+  window.removeEventListener("click", onClick, { capture: true });
   window.removeEventListener("scroll", onScroll);
+  window.removeEventListener("pointerover", onPointerOver);
+  window.removeEventListener("pointerout", onPointerOut);
+  setHover(null);
 
   if (intervalId !== null) clearInterval(intervalId);
   intervalId = null;
 }
 
 /** Mark the session as converted (e.g. CTA pressed). Idempotent. */
-export function markConverted(detail = "converted"): void {
+export function markConverted(detail = "trial started"): void {
   if (getSnapshot().converted) return;
   const at = running ? elapsed() : 0;
   // Flush queued events first, so the click that converted is logged before the conversion.

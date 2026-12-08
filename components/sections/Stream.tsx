@@ -1,8 +1,7 @@
-import { EventFeed } from "@/components/stream/EventFeed";
+import { StreamCount, StreamFeed } from "@/components/stream/StreamLive";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { SectionLabel } from "@/components/ui/SectionLabel";
-import { SAMPLE_EVENTS } from "@/lib/session/sample";
 
 export function Stream() {
   return (
@@ -16,12 +15,12 @@ export function Stream() {
           can query.
         </p>
         <p className="flex items-baseline gap-3 font-mono">
-          <span className="text-[72px] font-light text-signal tabular-nums">{SAMPLE_EVENTS.length}</span>
+          <StreamCount />
           <span className="text-xs text-muted">events this session</span>
         </p>
       </div>
 
-      <EventFeed events={SAMPLE_EVENTS} />
+      <StreamFeed />
     </Section>
   );
 }

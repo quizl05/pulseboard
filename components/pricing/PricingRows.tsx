@@ -16,6 +16,7 @@ export function PricingRows() {
         <div
           key={id}
           data-tier={id}
+          data-track-hover={`pricing · ${name}`}
           className="flex min-h-[104px] flex-wrap items-center gap-6 border-t border-line py-4 transition-colors duration-150 hover:bg-fg/4 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-4 max-sm:gap-y-2"
         >
           <h3 className="w-[200px] text-[26px] font-medium max-sm:w-auto">{name}</h3>

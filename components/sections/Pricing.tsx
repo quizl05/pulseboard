@@ -6,7 +6,7 @@ export function Pricing() {
   return (
     <Section id="pricing" className="flex min-h-[840px] flex-col gap-[72px] pt-[140px] pb-[100px]">
       <div className="flex flex-wrap items-end justify-between gap-8">
-        <h2 className="max-w-[860px] text-[clamp(48px,6.4vw,92px)] leading-[0.98] font-medium tracking-[-0.045em]">
+        <h2 data-reveal="heading" className="max-w-[860px] text-[clamp(48px,6.4vw,92px)] leading-[0.98] font-medium tracking-[-0.045em]">
           Now imagine this on your users.
         </h2>
         <div className="flex flex-col gap-3">

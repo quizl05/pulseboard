@@ -1,4 +1,6 @@
 import { Footer } from "@/components/layout/Footer";
+import { Crosshair } from "@/components/motion/Crosshair";
+import { SectionCalibration } from "@/components/motion/SectionCalibration";
 import { Alert } from "@/components/sections/Alert";
 import { Attention } from "@/components/sections/Attention";
 import { Funnel } from "@/components/sections/Funnel";
@@ -7,7 +9,6 @@ import { Pricing } from "@/components/sections/Pricing";
 import { Report } from "@/components/sections/Report";
 import { Stream } from "@/components/sections/Stream";
 import { SessionPanel } from "@/components/session/SessionPanel";
-import { SAMPLE_SCROLL_HIST, SAMPLE_SCROLL_PEAK } from "@/lib/session/sample";
 
 export default function Home() {
   return (
@@ -16,7 +17,7 @@ export default function Home() {
         <Hero />
         <Attention />
         <Funnel />
-        <Alert triggered peak={SAMPLE_SCROLL_PEAK} history={SAMPLE_SCROLL_HIST} />
+        <Alert />
 
         <Stream />
 
@@ -25,6 +26,8 @@ export default function Home() {
       </main>
       <Footer />
       <SessionPanel />
+      <Crosshair />
+      <SectionCalibration />
     </>
   );
 }

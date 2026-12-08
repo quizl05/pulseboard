@@ -9,7 +9,7 @@ interface SectionLabelProps {
 /** Mono caption like "02 / ATTENTION". */
 export function SectionLabel({ index, name, className = "" }: SectionLabelProps) {
   return (
-    <p className={`font-mono text-xs text-muted uppercase ${className}`}>
+    <p data-reveal="label" className={`font-mono text-xs text-muted uppercase ${className}`}>
       {index} / {name}
     </p>
   );

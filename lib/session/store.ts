@@ -1,10 +1,17 @@
 import { useSyncExternalStore } from "react";
-import { HEAT_COLS, HEAT_ROWS, VELOCITY_HISTORY_SIZE } from "./constants";
+import {
+  HEAT_COLS,
+  HEAT_ROWS,
+  SCROLL_ALERT_PX_S,
+  SCROLL_BUCKET_MS,
+  SCROLL_HISTORY_SIZE,
+  VELOCITY_HISTORY_SIZE,
+} from "./constants";
 
 /* ---------- constants ---------- */
 
 export const TICK_MS = 100;
-export { HEAT_COLS, HEAT_ROWS, VELOCITY_HISTORY_SIZE };
+export { HEAT_COLS, HEAT_ROWS, SCROLL_ALERT_PX_S, SCROLL_BUCKET_MS, SCROLL_HISTORY_SIZE, VELOCITY_HISTORY_SIZE };
 export const EVENTS_LIMIT = 20;
 
 /* ---------- types ---------- */
@@ -30,6 +37,10 @@ export interface SessionState {
   /** Current scroll speed, px/s */
   scrollVelocity: number;
   scrollPeak: number;
+  /** Last SCROLL_HISTORY_SIZE scroll speeds, px/s, one per SCROLL_BUCKET_MS window (max in it), oldest first; starts as zeros */
+  scrollHistory: number[];
+  /** Copy of scrollHistory (plus the window in progress) when scrollVelocity first exceeded SCROLL_ALERT_PX_S; null until then, never changes after */
+  alertSnapshot: number[] | null;
   clicks: number;
   /** Last pointer position, viewport (client) coords */
   pointer: { x: number; y: number };
@@ -61,6 +72,8 @@ export function createInitialState(startedAt = 0): SessionState {
     scrollDepth: 0,
     scrollVelocity: 0,
     scrollPeak: 0,
+    scrollHistory: new Array<number>(SCROLL_HISTORY_SIZE).fill(0),
+    alertSnapshot: null,
     clicks: 0,
     pointer: { x: 0, y: 0 },
     pointerVelocity: 0,
