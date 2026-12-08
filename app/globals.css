@@ -41,6 +41,22 @@
 }
 
 @layer base {
+  /* Keyboard focus must not land under the fixed session panel (bottom right from sm up) */
+  @media (min-width: 640px) {
+    html {
+      scroll-padding-bottom: 260px;
+    }
+  }
+
+  /* Keyboard focus: ink on the light report card */
+  :focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 3px;
+  }
+  [data-heat-surface="paper"] :focus-visible {
+    outline-color: var(--color-ink);
+  }
+
   body {
     @apply bg-bg text-fg font-sans;
     background-image:

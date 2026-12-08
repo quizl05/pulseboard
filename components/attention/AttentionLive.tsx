@@ -53,7 +53,7 @@ export function AttentionLive({ intro, fallbackBands }: AttentionLiveProps) {
         </button>
       </div>
 
-      <HeatMap live={live} fallbackBands={fallbackBands} />
+      <HeatMap live={live} dwell={dwell} fallbackBands={fallbackBands} />
       {overlay && <HeatOverlay live={live} />}
     </>
   );

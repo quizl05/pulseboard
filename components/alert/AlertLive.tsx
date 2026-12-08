@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import * as m from "motion/react-m";
 import { useAlertFlash } from "@/hooks/useAlertFlash";
+import { useThrottledLabel } from "@/hooks/useThrottledLabel";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { SAMPLE_SCROLL_HIST, SAMPLE_SCROLL_PEAK } from "@/lib/session/sample";
 import { useSessionValue, type SessionState } from "@/lib/session/store";
@@ -43,6 +44,10 @@ export function AlertLive({ rule }: { rule: string }) {
     if (prevPhase === "armed" && phase === "triggered") setFlashes((n) => n + 1);
   }
   useAlertFlash(rowRef, flashes);
+  const histogramLabel = useThrottledLabel(
+    `Scroll velocity history${phase === "sample" ? ", sample data" : ""}, peak ${peak.toLocaleString("en-US")} px/s, ` +
+      `alert ${triggered ? "triggered" : "armed"}`,
+  );
 
   // Both headlines stay stacked in one grid cell (constant height); only opacity changes.
   const fade = { duration: flashes > 0 && !reduced ? 0.25 : 0 };
@@ -98,7 +103,8 @@ export function AlertLive({ rule }: { rule: string }) {
         </p>
 
         <div
-          aria-hidden="true"
+          role="img"
+          aria-label={histogramLabel}
           className="flex h-20 flex-[1_1_320px] items-end gap-[3px] border-b border-fg max-lg:basis-full lg:max-w-[420px]"
         >
           {history.map((v, i) => (

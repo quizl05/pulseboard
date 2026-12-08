@@ -8,6 +8,7 @@ import { Hero } from "@/components/sections/Hero";
 import { Pricing } from "@/components/sections/Pricing";
 import { Report } from "@/components/sections/Report";
 import { Stream } from "@/components/sections/Stream";
+import { Announcer } from "@/components/session/Announcer";
 import { SessionPanel } from "@/components/session/SessionPanel";
 
 export default function Home() {
@@ -26,6 +27,7 @@ export default function Home() {
       </main>
       <Footer />
       <SessionPanel />
+      <Announcer />
       <Crosshair />
       <SectionCalibration />
     </>

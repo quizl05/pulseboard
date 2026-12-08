@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type CSSProperties } from "react";
+import { useThrottledLabel } from "@/hooks/useThrottledLabel";
 import { TRACE_BLEED, usePulseTrace } from "@/hooks/usePulseTrace";
 import { toPolylinePoints, toY } from "@/lib/chart/trace";
 import { useSession } from "@/lib/session/store";
@@ -28,11 +29,15 @@ interface VelocityChartProps {
 }
 
 export function VelocityChart({ samples }: VelocityChartProps) {
-  const { isLive, pointerVelocity, velocityHistory } = useSession();
+  const { isLive, pointerVelocity, pointerPeak, velocityHistory } = useSession();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   usePulseTrace(canvasRef);
 
   const last = isLive ? pointerVelocity : (samples.at(-1) ?? 0);
+  const peak = isLive ? pointerPeak : Math.max(...samples);
+  const label = useThrottledLabel(
+    `Pointer velocity${isLive ? "" : ", sample data"}, now ${last.toLocaleString("en-US")} px/s, peak ${peak.toLocaleString("en-US")}`,
+  );
   const points = toPolylinePoints(samples, MAX, VB_W, VB_H);
   const flat =
     isLive &&
@@ -47,7 +52,7 @@ export function VelocityChart({ samples }: VelocityChartProps) {
   return (
     <div className="flex flex-1 flex-col font-mono">
       {/* caption */}
-      <div className="mb-3 flex justify-between text-[11px] text-muted">
+      <div aria-hidden="true" className="mb-3 flex justify-between text-[11px] text-muted">
         <span>POINTER VELOCITY · px/s</span>
         <span>
           NOW <span className="text-signal tabular-nums">{last}</span>
@@ -55,7 +60,7 @@ export function VelocityChart({ samples }: VelocityChartProps) {
       </div>
 
       {/* takes the free height; Y axis and plot stretch with it */}
-      <div className="flex max-h-[520px] min-h-[240px] flex-1">
+      <div role="img" aria-label={label} className="flex max-h-[520px] min-h-[240px] flex-1">
         {/* Y axis */}
         <div className="relative w-9 shrink-0 text-[11px] text-muted">
           {Y_TICKS.map((v) => (
@@ -119,8 +124,8 @@ export function VelocityChart({ samples }: VelocityChartProps) {
       </div>
 
       {/* X axis ticks + labels */}
-      <div data-reveal="x-ticks" className="ml-9 h-1.5 origin-left" style={ticksStyle} />
-      <div className="mt-2 flex justify-between pl-12 text-[11px] text-muted">
+      <div aria-hidden="true" data-reveal="x-ticks" className="ml-9 h-1.5 origin-left" style={ticksStyle} />
+      <div aria-hidden="true" className="mt-2 flex justify-between pl-12 text-[11px] text-muted">
         {X_LABELS.map((l) => (
           <span key={l}>{l}</span>
         ))}
@@ -129,8 +134,8 @@ export function VelocityChart({ samples }: VelocityChartProps) {
       {/* A2: hint when the signal goes flat */}
       <p
         aria-hidden={!flat}
-        className={`mt-3 pl-12 text-[11px] text-muted transition-opacity duration-500 motion-reduce:transition-none ${
-          flat ? "opacity-100" : "opacity-0"
+        className={`mt-3 pl-12 text-[11px] text-muted transition-[opacity,visibility] duration-500 motion-reduce:transition-none ${
+          flat ? "visible opacity-100" : "invisible opacity-0"
         }`}
       >
         Signal flat. Move your mouse.

@@ -29,6 +29,8 @@ app/
   apple-icon.tsx    — тот же рисунок, PNG 180×180
 components/motion/MotionFeatures.tsx — LazyMotion (strict) + useMotionLoaded()
 lib/motion/features.ts — domMax отдельным chunk
+components/session/Announcer.tsx — (client) единственный aria-live: алерт и конверсия, по разу
+hooks/useThrottledLabel.ts — aria-label графиков не чаще раза в 5 с
 assets/fonts/       — TTF для ImageResponse (Space Grotesk 500, JetBrains Mono 400; Google Fonts, OFL)
 .env.example        — NEXT_PUBLIC_SITE_URL (исключён из правила .env* в .gitignore)
 components/
@@ -110,7 +112,6 @@ lib/
     sample.ts       — SAMPLE_VELOCITY (120 значений: 4 всплеска + рябь) , SAMPLE_HEAT (ромбы вокруг 9 центров), SAMPLE_SCROLL_HIST (40) / SAMPLE_SCROLL_PEAK, SAMPLE_EVENTS (10), SAMPLE_REPORT, детерминированные, до выхода в live
   format.ts         — formatTime (mm:ss): SessionPanel, ReportLive
   mock-data.ts      — генераторы фейковых данных
-  chart-config.ts   — общие настройки Chart.js
 ```
 
 ## Дизайн-токены
@@ -124,8 +125,9 @@ lib/
 
 ## Статус
 <!-- Текущий этап из PLAN.md + что сделано последним -->
-- Текущий этап: 4.3 (этапы 0–3, 4.1, 4.2 готовы)
-- Последнее изменение: 4.2, производительность. Lighthouse на прод-сборке, медиана 3 прогонов: мобильный 93 → 98, LCP 762 → 754 мс, TBT 253 → 151 мс; десктоп 100 → 100, LCP 694 → 205 мс; CLS 0; LCP-элемент теперь h1. Начальный JS −30 КБ gzip. `build` и `lint` чистые. `npm run shots` не перезапускался.
+- Текущий этап: 4.4 (этапы 0–3, 4.1–4.3 готовы)
+- Последнее изменение: 4.3, доступность. axe (1440 и 375, sample и live) 0 нарушений, Lighthouse Accessibility (мобильный) 100. `build` и `lint` чистые. `npm run shots` и Lighthouse Performance не перезапускались.
+- Ранее (4.2): производительность. Lighthouse на прод-сборке, медиана 3 прогонов: мобильный 93 → 98, LCP 762 → 754 мс, TBT 253 → 151 мс; десктоп 100 → 100, LCP 694 → 205 мс; CLS 0; LCP-элемент теперь h1. Начальный JS −30 КБ gzip. `build` и `lint` чистые. `npm run shots` не перезапускался.
 - Ранее (4.1): SEO-метаданные, OG/Twitter-картинка, фавиконы. `build` и `lint` чистые, все метаданные-роуты статические; Playwright на прод-сборке: /opengraph-image, /icon.svg, /apple-icon просмотрены, теги в <head> и lang="en" проверены. `npm run shots` не перезапускался.
 - Ранее (3.3b): A6, A7, A10 и чернильный слой оверлея над карточкой отчёта. `build` и `lint` чистые; Playwright на прод-сборке: воронка на середине scrub и обратно, отчёт на середине печати, оверлей над отчётом, PNG после клика на 6% печати полный и с актуальными данными, reduced motion без анимаций, ошибок в консоли нет (prod и dev). `npm run shots` не перезапускался.
 - Ранее (3.3a): A5 (RollingNumber в панели сессии), A8 (вспышка алерта и crossfade заголовка только на реальном armed → triggered), A9 (лента: въезд, layout-сдвиг, подсветка). `build` и `lint` чистые; Playwright на прод-сборке: кадр панели посреди прокрутки цифр (ширина dd не меняется), кадр алерта через 200 мс после старта вспышки (слой 0,49, рамка 0,88), кадр ленты через 60 мс после события; нет вспышки при загрузке и sample → live, нет въезда строк при sample → live; с reduced motion — ни прокрутки цифр, ни вспышки, ни въезда; ошибок и предупреждений в консоли нет (prod и dev). `npm run shots` не перезапускался.
@@ -150,7 +152,7 @@ lib/
 - Ранее (1.1): Section, SectionLabel, Footer; page.tsx — каркас из 7 пустых секций + футер; metadata в layout. Временный debug-вывод удалён. `npm run build` и `npm run lint` чистые.
 - Ранее (0.3): трекер сессии `lib/session/` (store + tracker + provider), подключён в layout, временный debug-вывод в page.tsx. `npm run build` и `npm run lint` чистые. В браузере вручную не проверялось.
 - Ранее (0.2): токены цветов, шрифтов и радиусов, сетка на body, page.tsx очищен. `npm run build` проходит.
-- Ранее (0.1): создан проект через create-next-app (Next 16.5.1, React 19.3, App Router, TS, Tailwind 4.3, ESLint, без `src/`, алиас `@/*`). Установлены chart.js 4.6, react-chartjs-2 6.0, gsap 3.15, motion 15.0, lenis 1.3.
+- Ранее (0.1): создан проект через create-next-app (Next 16.5.1, React 19.3, App Router, TS, Tailwind 4.3, ESLint, без `src/`, алиас `@/*`). Установлены gsap 3.15, motion 15.0, lenis 1.3.
 
 ## Решения и договорённости
 <!-- Почему сделано так, а не иначе. Чтобы не переделывать. -->
@@ -227,7 +229,12 @@ lib/
 - **Motion ленивый**: только `m.*` из motion/react-m, не `motion.*`. Элемент, смонтированный до загрузки функций, не анимируется: давать ему `initial={false}` (useMotionLoaded), иначе остаётся скрытым. Imperative animate — из motion/mini
 - Lenis грузится динамическим import (на тач не скачивается)
 - Движение мыши и скролл не оптимизировались: 0 long tasks, скрипты 0,7 мс на кадр (3,3 при CPU ×4)
-- chart.js и react-chartjs-2 удалены: графики на своём canvas / SVG
+- Графики свои, на SVG / canvas, без библиотек
+
+- **Доступность**: графики — role="img" + aria-label через useThrottledLabel; новый график делать так же. Не добавлять aria-live вне Announcer
+- Фокус: общий :focus-visible в globals.css (fg, на [data-heat-surface="paper"] — ink). scroll-padding-bottom 260px от sm: фокус не уходит под панель сессии
+- axe не считает контраст поверх фоновой сетки (всё в incomplete): проверять с body { background-image: none }
 
 ## Известные проблемы / TODO
+- При включённом оверлее тепловой карты контраст под самыми горячими ячейками ниже 4.5:1 (до ~2.6 у muted). Оверлей включается кнопкой и ею же выключается
 - При деплое (4.4) задать NEXT_PUBLIC_SITE_URL до сборки, иначе og:image укажет на localhost

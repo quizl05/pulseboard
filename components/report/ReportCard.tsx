@@ -1,4 +1,7 @@
+"use client";
+
 import type { Ref } from "react";
+import { useThrottledLabel } from "@/hooks/useThrottledLabel";
 import { toPolylinePoints } from "@/lib/chart/trace";
 
 export interface ReportData {
@@ -25,6 +28,13 @@ export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElem
   ];
   const sections = Object.entries(dwell);
   const maxDwell = Math.max(1, ...sections.map(([, s]) => s));
+  const sample = status === "SAMPLE" ? ", sample data" : "";
+  const velocityLabel = useThrottledLabel(
+    `Pointer velocity over the last 12 seconds${sample}, peak ${Math.max(0, ...velocity).toLocaleString("en-US")} px/s`,
+  );
+  const dwellLabel = useThrottledLabel(
+    `Seconds per section${sample}: ${sections.map(([name, s]) => `${name} ${s}`).join(", ")}`,
+  );
 
   return (
     <article ref={ref} className="flex w-full max-w-[840px] flex-col gap-8 bg-paper p-[clamp(24px,4vw,56px)] font-mono text-ink">
@@ -48,7 +58,8 @@ export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElem
           className="h-[100px] w-full border-b border-ink"
           viewBox="0 0 1000 340"
           preserveAspectRatio="none"
-          aria-hidden="true"
+          role="img"
+          aria-label={velocityLabel}
         >
           <polyline
             data-print-line
@@ -63,17 +74,19 @@ export function ReportCard({ data, ref }: { data: ReportData; ref?: Ref<HTMLElem
 
       <div className="flex flex-col gap-2 border-t border-ink/30 pt-5">
         <h3 className="text-[11px] text-ink-muted">B · SECONDS PER SECTION</h3>
-        <ul className="flex flex-col gap-2 text-xs">
-          {sections.map(([name, seconds]) => (
-            <li key={name} className="flex items-center gap-3">
-              <span className="w-[120px] shrink-0">{name}</span>
-              <div className="min-w-0 flex-1" aria-hidden="true">
-                <div data-print-bar className="h-2.5 origin-left bg-ink" style={{ width: `${(seconds / maxDwell) * 100}%` }} />
-              </div>
-              <span className="w-11 shrink-0 text-right tabular-nums">{seconds} s</span>
-            </li>
-          ))}
-        </ul>
+        <div role="img" aria-label={dwellLabel}>
+          <ul className="flex flex-col gap-2 text-xs">
+            {sections.map(([name, seconds]) => (
+              <li key={name} className="flex items-center gap-3">
+                <span className="w-[120px] shrink-0">{name}</span>
+                <div className="min-w-0 flex-1" aria-hidden="true">
+                  <div data-print-bar className="h-2.5 origin-left bg-ink" style={{ width: `${(seconds / maxDwell) * 100}%` }} />
+                </div>
+                <span className="w-11 shrink-0 text-right tabular-nums">{seconds} s</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <div data-print-verdict className="flex flex-col gap-2.5 border-t border-ink pt-5">

@@ -17,7 +17,7 @@
 |---|---|
 | Фреймворк | Next.js 16 (App Router), TypeScript |
 | Стили | Tailwind 4, токены через `@theme` в `app/globals.css` |
-| Графики | Chart.js + react-chartjs-2; линия пульса и heatmap на Canvas / SVG |
+| Графики | Свои графики на SVG / Canvas, без библиотек |
 | Скролл-анимации | GSAP + ScrollTrigger |
 | Микроанимации UI | Motion |
 | Плавный скролл | Lenis |
@@ -128,5 +128,5 @@
 ### Этап 4. Полировка
 - [x] 4.1 SEO, OG-картинка, favicon
 - [x] 4.2 Производительность: Lighthouse 90+ на мобильном, без лагов от mousemove
-- [ ] 4.3 Доступность: фокусы, контраст, aria для графиков
+- [x] 4.3 Доступность: фокусы, контраст, aria для графиков
 - [ ] 4.4 Деплой на Vercel, ссылка в Works на morphhr.studio

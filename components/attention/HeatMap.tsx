@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useHeatCanvas } from "@/hooks/useHeatCanvas";
 import { useHeatReveal } from "@/hooks/useHeatReveal";
+import { useThrottledLabel } from "@/hooks/useThrottledLabel";
 import { useSectionBands, type SectionBand } from "@/hooks/useSectionBands";
 import { HEAT_COLS, HEAT_ROWS } from "@/lib/session/constants";
 import { SAMPLE_HEAT } from "@/lib/session/sample";
@@ -10,13 +11,18 @@ import { SAMPLE_HEAT } from "@/lib/session/sample";
 interface HeatMapProps {
   /** Show live heat instead of the sample (crossfade) */
   live: boolean;
+  /** Section the visitor has spent most time in */
+  dwell: string;
   /** Band layout for the server / first render; measured from the page afterwards */
   fallbackBands: SectionBand[];
 }
 
 const FADE = "transition-opacity duration-300 motion-reduce:transition-none";
 
-export function HeatMap({ live, fallbackBands }: HeatMapProps) {
+export function HeatMap({ live, dwell, fallbackBands }: HeatMapProps) {
+  const label = useThrottledLabel(
+    `Heat map of cursor attention down this page, ${live ? `this session, longest dwell in ${dwell}` : "sample data"}`,
+  );
   const sampleRef = useRef<HTMLCanvasElement>(null);
   const liveRef = useRef<HTMLCanvasElement>(null);
   const reveal = useHeatReveal(sampleRef); // before the canvases: their first draw is already hidden
@@ -28,7 +34,7 @@ export function HeatMap({ live, fallbackBands }: HeatMapProps) {
     <figure className="min-w-0 flex-[0_1_560px] max-lg:basis-full">
       <div
         role="img"
-        aria-label={`Heat map of cursor attention across this page, top to bottom (${live ? "this session" : "sample data"})`}
+        aria-label={label}
         className="relative h-[700px] overflow-hidden border border-fg/50"
       >
         <canvas
