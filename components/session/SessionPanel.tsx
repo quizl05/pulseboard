@@ -22,10 +22,11 @@ function useInView(selector: string, initial: boolean): boolean {
 
 export function SessionPanel() {
   const { timeOnPage, scrolledPx, clicks, converted } = useSession();
-  // shown between the hero and the footer
+  // shown between the hero and pricing: from pricing down it would cover the prices and the trial button
   const heroInView = useInView('[data-section="signal"]', true);
+  const pricingInView = useInView('[data-section="pricing"]', false);
   const footerInView = useInView("footer", false);
-  const visible = !heroInView && !footerInView;
+  const visible = !heroInView && !pricingInView && !footerInView;
 
   const rows = [
     { label: "time on page", value: formatTime(timeOnPage) },
